@@ -1,0 +1,167 @@
+version: "3.9"
+
+# =============================================================
+# Aether AI V-Env — Central Services
+# Run this on your PRIMARY / REGISTRY server.
+# For each ADDITIONAL machine, use docker-compose.node.yml.
+# =============================================================
+
+services:
+
+  # ── Module 6: Gateway API (only public-facing port) ──────
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - REGISTRY_URL=http://registry:7700
+      - SCHEDULER_URL=http://scheduler:7600
+      - HOSTING_URL=http://hosting:7500
+      - GATEWAY_SECRET=${GATEWAY_SECRET:-change-me-in-production}
+      - GATEWAY_API_KEYS=${GATEWAY_API_KEYS:-jarvis:aether-dev-key,default:aether-dev-key}
+      - RATE_LIMIT=${RATE_LIMIT:-200/minute}
+    depends_on:
+      - registry
+      - scheduler
+      - hosting
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Module 3: Registry Service ────────────────────────────
+  registry:
+    build: ./registry
+    expose:
+      - "7700"
+    volumes:
+      - registry-data:/app/data
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Module 4: Scheduler ───────────────────────────────────
+  scheduler:
+    build: ./scheduler
+    expose:
+      - "7600"
+    environment:
+      - REGISTRY_URL=http://registry:7700
+    depends_on:
+      - registry
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Module 5: Hosting Manager ─────────────────────────────
+  hosting:
+    build: ./hosting
+    expose:
+      - "7500"
+    environment:
+      - CADDY_API=http://caddy:2019
+      - CADDY_CONFIG_DIR=/data/caddy/sites
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - caddy-sites:/data/caddy/sites
+    depends_on:
+      - caddy
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Module 2: Node Agent (included for local/single-node) ─
+  node-agent:
+    build: ./node-agent
+    expose:
+      - "7800"
+    environment:
+      - MACHINE_ID=${MACHINE_ID:-my-mac}
+      - REGISTRY_URL=http://registry:7700
+      - NODE_PUBLIC_URL=http://node-agent:7800
+      - AGENT_RUNTIME_IMAGE=aether-agent-runtime:latest
+      - NODE_TAGS=${NODE_TAGS:-mac,local}
+      - HEARTBEAT_INTERVAL=${HEARTBEAT_INTERVAL:-30}
+    volumes:
+      - /Users/abedmreyan/.docker/run/docker.sock:/var/run/docker.sock
+      - agent-data:/data/agents
+    depends_on:
+      - registry
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Dashboard Service ─────────────────────────────────────
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "7900:7900"
+    environment:
+      - REGISTRY_URL=http://registry:7700
+      - SCHEDULER_URL=http://scheduler:7600
+      - HOSTING_URL=http://hosting:7500
+      - NODE_AGENT_URL=http://node-agent:7800
+      - AUTH_SECRET=${AUTH_SECRET:-aether-secret-change-me-in-production}
+      - DASHBOARD_ADMIN_USER=${DASHBOARD_ADMIN_USER:-admin}
+      - DASHBOARD_ADMIN_PASSWORD=${DASHBOARD_ADMIN_PASSWORD:-aether-admin-2024}
+      - CADDY_CONTAINER=aidevenv-caddy-1
+    depends_on:
+      - registry
+      - scheduler
+      - hosting
+      - node-agent
+    volumes:
+      - dashboard-data:/app/data
+      - ./dashboard/static:/app/static
+      - /Users/abedmreyan/.docker/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+  # ── Caddy (auto-HTTPS reverse proxy for hosted sites) ─────
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "2019:2019"      # Caddy Admin API (internal)
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+      - caddy-sites:/data/sites
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    networks:
+      - aether-net
+
+  # ── MCP Server (AI agent interface) ──────────────────────
+  mcp-server:
+    build: ./mcp-server
+    ports:
+      - "7950:7950"
+    environment:
+      - DASHBOARD_URL=http://dashboard:7900
+      - DASHBOARD_API_KEY=${MCP_API_KEY:-}
+      - ALLOW_WRITES=${MCP_ALLOW_WRITES:-true}
+    depends_on:
+      - dashboard
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+# =============================================================
+networks:
+  aether-net:
+    driver: bridge
+    name: aether-net
+
+volumes:
+  registry-data:
+  agent-data:
+  caddy-data:
+  caddy-config:
+  caddy-sites:
+  dashboard-data:

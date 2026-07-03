@@ -1,0 +1,3208 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether AI — Infrastructure Dashboard</title>
+  <meta name="description" content="Real-time monitoring dashboard for Aether AI V-Env distributed agent infrastructure." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+          colors: {
+            aether: {
+              50:  '#eef4ff',
+              100: '#d9e7ff',
+              200: '#bcd3ff',
+              300: '#8eb6ff',
+              400: '#608cff',
+              500: '#3a62f5',
+              600: '#2442ea',
+              700: '#1b30d6',
+              800: '#1a29ad',
+              900: '#1b2888',
+              950: '#141a55',
+            },
+            surface: {
+              950: '#080c18',
+              900: '#0d1224',
+              850: '#111828',
+              800: '#161f35',
+              700: '#1e2d4a',
+              600: '#243354',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #080c18; color: #e2e8f0; font-family: 'Inter', sans-serif; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d1224; }
+    ::-webkit-scrollbar-thumb { background: #243354; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3a62f5; }
+
+    /* ── Glass card ── */
+    .glass {
+      background: linear-gradient(135deg, rgba(22,31,53,.85), rgba(13,18,36,.9));
+      border: 1px solid rgba(58,98,245,.18);
+      backdrop-filter: blur(14px);
+    }
+    .glass-hover:hover {
+      border-color: rgba(58,98,245,.45);
+      box-shadow: 0 0 0 1px rgba(58,98,245,.2), 0 8px 32px rgba(14,21,40,.6);
+      transform: translateY(-1px);
+      transition: all .2s ease;
+    }
+
+    /* ── Glow border ── */
+    .glow-border { box-shadow: 0 0 0 1px rgba(58,98,245,.35), 0 0 24px rgba(58,98,245,.15); }
+
+    /* ── Nav ── */
+    .nav-link { transition: all .15s ease; }
+    .nav-link.active { color: #608cff; border-left: 2px solid #3a62f5; background: rgba(58,98,245,.1); }
+    .nav-link:not(.active):hover { color: #bcd3ff; background: rgba(255,255,255,.04); }
+
+    /* ── Status badges ── */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 9999px; font-size: .72rem; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
+    .badge-running  { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .badge-pending  { background: rgba(245,158,11,.15);  color: #fbbf24; border: 1px solid rgba(245,158,11,.3); }
+    .badge-completed{ background: rgba(99,102,241,.15);  color: #a5b4fc; border: 1px solid rgba(99,102,241,.3); }
+    .badge-failed   { background: rgba(239,68,68,.15);   color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+    .badge-cancelled{ background: rgba(107,114,128,.15); color: #9ca3af; border: 1px solid rgba(107,114,128,.3); }
+    .badge-created  { background: rgba(6,182,212,.15);   color: #67e8f9; border: 1px solid rgba(6,182,212,.3); }
+    .badge-stopped  { background: rgba(239,68,68,.15);   color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+    .badge-online   { background: rgba(16,185,129,.15);  color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .badge-offline  { background: rgba(239,68,68,.15);   color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+    .badge-production { background: rgba(58,98,245,.15); color: #608cff; border: 1px solid rgba(58,98,245,.3); }
+    .badge-staging  { background: rgba(168,85,247,.15);  color: #c084fc; border: 1px solid rgba(168,85,247,.3); }
+    .badge-healthy  { background: rgba(16,185,129,.15);  color: #34d399; border: 1px solid rgba(16,185,129,.3); }
+    .badge-degraded { background: rgba(245,158,11,.15);  color: #fbbf24; border: 1px solid rgba(245,158,11,.3); }
+    .badge-down     { background: rgba(239,68,68,.15);   color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+
+    /* ── Pulse dot ── */
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .pulse-dot.green { background: #34d399; box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: pulse-green 2s infinite; }
+    .pulse-dot.yellow{ background: #fbbf24; box-shadow: 0 0 0 0 rgba(251,191,36,.6);  animation: pulse-yellow 2s infinite; }
+    .pulse-dot.red   { background: #f87171; box-shadow: 0 0 0 0 rgba(248,113,113,.6); animation: pulse-red 2s infinite; }
+    .pulse-dot.gray  { background: #6b7280; }
+    @keyframes pulse-green  { 0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}  70%{box-shadow:0 0 0 8px rgba(52,211,153,0)} }
+    @keyframes pulse-yellow { 0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.5)}  70%{box-shadow:0 0 0 8px rgba(251,191,36,0)} }
+    @keyframes pulse-red    { 0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.5)} 70%{box-shadow:0 0 0 8px rgba(248,113,113,0)} }
+
+    /* ── Capacity bar ── */
+    .cap-bar { height: 6px; border-radius: 9999px; background: rgba(255,255,255,.06); overflow: hidden; }
+    .cap-fill { height: 100%; border-radius: 9999px; transition: width .6s ease; }
+
+    /* ── Table ── */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { text-align: left; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #64748b; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .data-table td { padding: 11px 14px; font-size: .825rem; border-bottom: 1px solid rgba(255,255,255,.04); color: #cbd5e1; vertical-align: middle; }
+    .data-table tr:hover td { background: rgba(255,255,255,.025); }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    /* ── Summary stat card ── */
+    .stat-card { position: relative; overflow: hidden; }
+    .stat-card::before { content:''; position:absolute; top:-40%; right:-20%; width:140%; height:140%; background: radial-gradient(ellipse at center, rgba(58,98,245,.07) 0%, transparent 65%); pointer-events: none; }
+
+    /* ── Loader ── */
+    .loader { display: inline-block; width: 20px; height: 20px; border: 2px solid rgba(58,98,245,.3); border-top-color: #3a62f5; border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Refresh ring ── */
+    .refresh-ring { animation: spin 1s linear infinite; }
+
+    /* ── Fade in ── */
+    [x-cloak] { display: none !important; }
+    .fade-in { animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── Code preview ── */
+    .cmd-preview { font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: #a5b4fc; background: rgba(58,98,245,.08); padding: 2px 8px; border-radius: 4px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+    /* ── Log viewer ── */
+    .log-viewer { font-family: 'JetBrains Mono', monospace; font-size: .72rem; line-height: 1.6; color: #94a3b8; max-height: 320px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+
+    /* ── Priority pip ── */
+    .prio-pips { display: flex; gap: 2px; }
+    .prio-pip  { width: 6px; height: 6px; border-radius: 1px; }
+
+    /* ── Sidebar glow ── */
+    .sidebar-glow { box-shadow: 4px 0 32px rgba(8,12,24,.8); }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 24px; right: 24px; z-index: 9999; transition: all .3s ease; }
+  </style>
+</head>
+
+<body x-data="dashboard()" x-init="init()" x-cloak
+      @keydown.window.meta.k.prevent="openPalette()"
+      @keydown.window.ctrl.k.prevent="openPalette()"
+      @keydown.window.escape="showPalette=false;activeTask=null;activeMachine=null;redeploySite=null;activeAgentConsole=null;showSettings=false;showNewApiKey=false;showCreateProject=false;showSubmitTask=false;showCreateAgent=false">
+
+<!-- ════════════════════════════════════════
+     LOGIN
+════════════════════════════════════════ -->
+<div x-show="showLogin" class="fixed inset-0 z-[9999] flex items-center justify-center" style="background:linear-gradient(160deg,#080c18 0%,#0d1224 100%)">
+  <div class="glass glow-border rounded-2xl w-full max-w-sm p-8 space-y-6">
+    <div class="flex items-center gap-3 mb-2">
+      <div class="w-10 h-10 rounded-xl glow-border flex items-center justify-center flex-shrink-0" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+      <div>
+        <div class="text-sm font-700 text-white">Aether AI</div>
+        <div class="text-xs text-slate-500">V-Env Dashboard</div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs text-slate-500 block mb-1.5">Username</label>
+        <input x-model="loginForm.username" @keydown.enter="login()" placeholder="admin" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+      </div>
+      <div>
+        <label class="text-xs text-slate-500 block mb-1.5">Password</label>
+        <input x-model="loginForm.password" @keydown.enter="login()" type="password" placeholder="••••••••" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+      </div>
+      <div x-show="loginError" class="text-xs text-red-400 bg-red-500/10 rounded-lg px-3 py-2" x-text="loginError"></div>
+      <button @click="login()" class="w-full py-2.5 rounded-xl text-sm font-500 text-white mt-2" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Sign In</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     TOAST
+════════════════════════════════════════ -->
+<div class="toast" x-show="toast.visible" x-transition>
+  <div class="glass rounded-xl px-5 py-3 flex items-center gap-3 glow-border" :class="toast.error ? 'border-red-500/30' : ''">
+    <span class="pulse-dot" :class="toast.error ? 'red' : 'green'"></span>
+    <span class="text-sm" x-text="toast.msg"></span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SETTINGS MODAL (Phase 7)
+════════════════════════════════════════ -->
+<template x-if="showSettings">
+  <div class="fixed inset-0 z-[9998] flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+    <div class="glass glow-border rounded-2xl w-full max-w-md">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+        <div class="text-sm font-600 text-white">Settings</div>
+        <button @click="showSettings=false;settingsMsg=''" class="text-slate-500 hover:text-white transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Session info -->
+      <div class="px-6 pt-5 pb-4 border-b border-white/5 space-y-3">
+        <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Session</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="glass rounded-xl p-3">
+            <div class="text-xs text-slate-500 mb-1">User</div>
+            <div class="text-sm font-600 text-white font-mono" x-text="currentUser ? currentUser.sub : '—'"></div>
+          </div>
+          <div class="glass rounded-xl p-3">
+            <div class="text-xs text-slate-500 mb-1">Role</div>
+            <div class="text-sm font-600 text-aether-400 font-mono" x-text="currentUser ? (currentUser.role || 'user') : '—'"></div>
+          </div>
+          <div class="glass rounded-xl p-3 col-span-2">
+            <div class="text-xs text-slate-500 mb-1">Token Expires</div>
+            <div class="text-sm font-mono text-slate-300" x-text="tokenExpiry()"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Change password -->
+      <div class="px-6 py-5 space-y-3">
+        <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Change Password</div>
+        <div x-show="settingsMsg" class="text-xs rounded-lg px-3 py-2"
+             :class="settingsMsgError ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'"
+             x-text="settingsMsg"></div>
+        <div>
+          <label class="text-xs text-slate-500 block mb-1.5">Current Password</label>
+          <input x-model="pwForm.current" type="password" placeholder="••••••••"
+                 class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-500 block mb-1.5">New Password</label>
+          <input x-model="pwForm.new_password" type="password" placeholder="••••••••"
+                 class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-500 block mb-1.5">Confirm New Password</label>
+          <input x-model="pwForm.confirm" type="password" placeholder="••••••••" @keydown.enter="changePassword()"
+                 class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+        </div>
+        <button @click="changePassword()" class="w-full py-2.5 rounded-xl text-sm font-500 text-white mt-1" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+          Update Password
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ════════════════════════════════════════
+     COMMAND PALETTE (Phase 12e)
+════════════════════════════════════════ -->
+<template x-if="showPalette">
+  <div class="fixed inset-0 z-[9999] flex items-start justify-center pt-24 px-4" style="background:rgba(0,0,0,.7);backdrop-filter:blur(6px)" @click.self="showPalette=false">
+    <div class="glass glow-border rounded-2xl w-full max-w-md overflow-hidden">
+      <div class="flex items-center gap-3 px-4 py-3 border-b border-white/5">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="paletteInput" x-model="paletteQuery" placeholder="Jump to…" @keydown.enter="paletteItems.length && paletteSelect(paletteItems[0].id)"
+               class="flex-1 bg-transparent text-sm text-slate-300 outline-none placeholder-slate-600" />
+        <kbd class="text-xs text-slate-600 font-mono px-1.5 py-0.5 rounded border border-white/10">esc</kbd>
+      </div>
+      <div class="py-1">
+        <template x-for="item in paletteItems" :key="item.id">
+          <button @click="paletteSelect(item.id)"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/5 transition"
+                  :class="activeTab===item.id ? 'text-aether-400' : 'text-slate-300'">
+            <span class="w-4 h-4 flex-shrink-0 text-slate-500" x-html="navIcon(item.id)"></span>
+            <span x-text="item.label"></span>
+            <span x-show="activeTab===item.id" class="ml-auto text-xs text-aether-500">current</span>
+          </button>
+        </template>
+      </div>
+      <div class="px-4 py-2 border-t border-white/5 flex items-center gap-4 text-xs text-slate-600">
+        <span><kbd class="font-mono px-1 border border-white/10 rounded">↵</kbd> select</span>
+        <span><kbd class="font-mono px-1 border border-white/10 rounded">esc</kbd> close</span>
+        <span class="ml-auto">⌘K / Ctrl+K</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ════════════════════════════════════════
+     LAYOUT
+════════════════════════════════════════ -->
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="w-64 flex-shrink-0 flex flex-col glass sidebar-glow relative z-10"
+         style="border-right:1px solid rgba(58,98,245,.18)">
+
+    <!-- Logo -->
+    <div class="px-6 py-5 border-b border-white/5">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl glow-border flex items-center justify-center" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-700 text-white leading-tight">Aether AI</div>
+          <div class="text-xs text-slate-500 leading-tight">V-Env Dashboard</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <template x-for="item in navItems" :key="item.id">
+        <button class="nav-link w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 transition"
+                :class="activeTab === item.id ? 'active' : ''"
+                @click="activeTab = item.id">
+          <span class="w-4 h-4 flex-shrink-0" x-html="navIcon(item.id)"></span>
+          <span x-text="item.label"></span>
+          <span class="ml-auto text-xs font-mono rounded-full px-2 py-0.5"
+                style="background:rgba(58,98,245,.15);color:#608cff"
+                x-show="item.count !== null"
+                x-text="item.count"></span>
+        </button>
+      </template>
+    </nav>
+
+    <!-- Settings: poll interval -->
+    <div class="px-4 py-4 border-t border-white/5 space-y-3">
+      <div class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Auto-Refresh</div>
+      <div class="flex items-center gap-3">
+        <input type="range" min="5" max="120" step="5" x-model.number="pollInterval"
+               @change="restartPoller()"
+               class="flex-1 accent-aether-500 h-1.5 rounded cursor-pointer" />
+        <span class="text-xs font-mono text-aether-400 w-12 text-right" x-text="pollInterval + 's'"></span>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-xs text-slate-600">Next refresh in</span>
+        <span class="text-xs font-mono text-slate-400" x-text="countdown + 's'"></span>
+      </div>
+      <!-- Manual refresh -->
+      <button @click="refreshAll()" class="w-full flex items-center justify-center gap-2 text-xs text-aether-400 hover:text-aether-300 py-1.5 rounded-lg hover:bg-white/5 transition">
+        <svg :class="loading ? 'refresh-ring' : ''" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        Refresh Now
+      </button>
+    </div>
+
+    <!-- Status bar -->
+    <div class="px-4 pb-4 space-y-2">
+      <div class="glass rounded-lg px-3 py-2 flex items-center gap-2">
+        <span class="pulse-dot" :class="systemOnline ? 'green' : 'red'"></span>
+        <span class="text-xs text-slate-400" x-text="systemOnline ? 'Services Online' : 'Degraded'"></span>
+        <span class="ml-auto text-xs text-slate-600" x-text="lastUpdated"></span>
+      </div>
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs text-slate-600 truncate" x-text="currentUser ? currentUser.sub : ''"></span>
+        <div class="flex items-center gap-2">
+          <button @click="showSettings=true" class="text-xs text-slate-600 hover:text-aether-400 transition" title="Settings">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button @click="logout()" class="text-xs text-slate-600 hover:text-red-400 transition flex items-center gap-1">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main class="flex-1 overflow-y-auto" style="background:linear-gradient(160deg,#080c18 0%,#0d1224 100%)">
+
+    <!-- Top bar -->
+    <header class="sticky top-0 z-20 flex items-center justify-between px-8 py-4 border-b border-white/5"
+            style="background:rgba(8,12,24,.85);backdrop-filter:blur(12px)">
+      <div>
+        <h1 class="text-lg font-700 text-white" x-text="currentPageTitle"></h1>
+        <p class="text-xs text-slate-500 mt-0.5" x-text="currentPageSubtitle"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div x-show="loading" class="loader"></div>
+        <!-- Active tab filter (agents) -->
+        <template x-if="activeTab === 'agents'">
+          <select x-model="agentFilter" @change="fetchAgents()"
+                  class="text-xs rounded-lg px-3 py-1.5 border border-white/10 text-slate-300 bg-surface-800 outline-none focus:border-aether-500">
+            <option value="">All statuses</option>
+            <option value="running">Running</option>
+            <option value="stopped">Stopped</option>
+            <option value="created">Created</option>
+          </select>
+        </template>
+        <!-- Active tab filter (tasks) -->
+        <template x-if="activeTab === 'tasks'">
+          <select x-model="taskFilter" @change="fetchTasks()"
+                  class="text-xs rounded-lg px-3 py-1.5 border border-white/10 text-slate-300 bg-surface-800 outline-none focus:border-aether-500">
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="running">Running</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </template>
+        <div class="text-xs text-slate-600 font-mono" x-text="new Date().toLocaleTimeString()"></div>
+      </div>
+    </header>
+
+    <!-- ══════════════ OVERVIEW TAB ══════════════ -->
+    <div x-show="activeTab === 'overview'" class="p-8 space-y-8 fade-in">
+
+      <!-- Summary cards -->
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+
+        <!-- Nodes -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='nodes'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(58,98,245,.15)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                <line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+              </svg>
+            </div>
+            <span class="badge badge-online">Online</span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="overview.nodes ?? '—'"></div>
+          <div class="text-sm text-slate-400">Connected Nodes</div>
+        </div>
+
+        <!-- Agents -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='agents'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(16,185,129,.12)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/>
+              </svg>
+            </div>
+            <span class="badge badge-running">Active</span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="overview.agents ?? '—'"></div>
+          <div class="text-sm text-slate-400">Agent Environments</div>
+        </div>
+
+        <!-- Tasks -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='tasks'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(245,158,11,.12)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </div>
+            <span class="badge badge-pending" x-text="(overview.tasks_pending ?? 0) + ' pending'"></span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="overview.tasks_running ?? '—'"></div>
+          <div class="text-sm text-slate-400">Running Tasks</div>
+        </div>
+
+        <!-- Sites -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='deployments'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(99,102,241,.12)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+            </div>
+            <span class="badge badge-completed">Live</span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="overview.sites ?? '—'"></div>
+          <div class="text-sm text-slate-400">Active Sites</div>
+        </div>
+
+        <!-- Uptime % (11d) -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='health'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(16,185,129,.12)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </div>
+            <span class="badge" :class="uptimePct >= 100 ? 'badge-healthy' : uptimePct >= 80 ? 'badge-degraded' : 'badge-down'" x-text="uptimePct + '%'"></span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="Object.values(healthData).filter(h=>h.up).length + '/' + Object.keys(healthData).length"></div>
+          <div class="text-sm text-slate-400">Domains Up</div>
+        </div>
+
+        <!-- Req/min (11d) -->
+        <div class="glass stat-card rounded-2xl p-5 glass-hover transition cursor-default" @click="activeTab='traffic'">
+          <div class="flex items-start justify-between mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(168,85,247,.12)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            </div>
+            <span class="badge badge-completed">24h</span>
+          </div>
+          <div class="text-3xl font-800 text-white mb-1" x-text="reqPerMin"></div>
+          <div class="text-sm text-slate-400">Req / min</div>
+        </div>
+      </div>
+
+      <!-- Node Health & Capacity Chart -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        <!-- CPU/RAM/Disk donut charts -->
+        <div class="glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <div class="text-sm font-600 text-white">Node Health</div>
+              <div class="text-xs text-slate-500 mt-0.5">CPU · RAM · Disk</div>
+            </div>
+            <span class="pulse-dot green"></span>
+          </div>
+
+          <template x-if="overview.node_health">
+            <div class="space-y-4">
+              <!-- CPU -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+                  <span>CPU</span>
+                  <span class="font-mono" x-text="(overview.node_health.cpu_percent ?? 0).toFixed(1) + '%'"></span>
+                </div>
+                <div class="cap-bar"><div class="cap-fill" :style="'width:' + (overview.node_health.cpu_percent ?? 0) + '%;background:' + capColor(overview.node_health.cpu_percent)"></div></div>
+              </div>
+              <!-- RAM -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+                  <span>RAM</span>
+                  <span class="font-mono" x-text="(overview.node_health.ram_percent ?? 0).toFixed(1) + '%'">
+                  </span>
+                </div>
+                <div class="cap-bar"><div class="cap-fill" :style="'width:' + (overview.node_health.ram_percent ?? 0) + '%;background:' + capColor(overview.node_health.ram_percent)"></div></div>
+              </div>
+              <!-- Disk -->
+              <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+                  <span>Disk</span>
+                  <span class="font-mono" x-text="(overview.node_health.disk_percent ?? 0).toFixed(1) + '%'"></span>
+                </div>
+                <div class="cap-bar"><div class="cap-fill" :style="'width:' + (overview.node_health.disk_percent ?? 0) + '%;background:' + capColor(overview.node_health.disk_percent)"></div></div>
+              </div>
+              <!-- Capacity score -->
+              <div class="grid grid-cols-2 gap-3 pt-2">
+                <div class="glass rounded-xl p-3 text-center">
+                  <div class="text-xl font-700 text-aether-400" x-text="overview.node_health.capacity_score ?? '—'"></div>
+                  <div class="text-xs text-slate-500 mt-0.5">Capacity Score</div>
+                </div>
+                <div class="glass rounded-xl p-3 text-center">
+                  <div class="text-xl font-700 text-emerald-400" x-text="overview.node_health.machine_id ?? '—'"></div>
+                  <div class="text-xs text-slate-500 mt-0.5">Machine ID</div>
+                </div>
+              </div>
+            </div>
+          </template>
+          <template x-if="!overview.node_health">
+            <div class="flex flex-col items-center justify-center py-8 text-slate-600">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="mb-2 opacity-40"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span class="text-sm">Node Agent unreachable</span>
+            </div>
+          </template>
+        </div>
+
+        <!-- Capacity chart (line history) -->
+        <div class="glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-5">
+            <div>
+              <div class="text-sm font-600 text-white">Resource History</div>
+              <div class="text-xs text-slate-500 mt-0.5">Last 20 polls</div>
+            </div>
+          </div>
+          <div style="position:relative;height:180px;width:100%">
+            <canvas id="resourceChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unhealthy domains warning -->
+      <template x-if="healthUnhealthy > 0">
+        <div class="glass rounded-2xl p-5 border border-red-500/20 cursor-pointer" @click="activeTab='health'">
+          <div class="flex items-center gap-3">
+            <span class="pulse-dot red"></span>
+            <div>
+              <div class="text-sm font-600 text-red-400" x-text="healthUnhealthy + ' subdomain' + (healthUnhealthy>1?'s are':' is') + ' down'"></div>
+              <div class="text-xs text-slate-500 mt-0.5">Click to open Health Monitor →</div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Error list if any -->
+      <template x-if="overview.errors && overview.errors.length > 0">
+        <div class="glass rounded-2xl p-5 border border-red-500/20">
+          <div class="text-sm font-600 text-red-400 mb-3">⚠ Service Errors</div>
+          <div class="space-y-1">
+            <template x-for="err in overview.errors" :key="err">
+              <div class="text-xs font-mono text-red-300/70 bg-red-500/5 rounded px-3 py-1.5" x-text="err"></div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Per-service status (Phase 12c) -->
+      <div class="glass rounded-2xl p-5">
+        <div class="text-xs font-600 text-slate-400 uppercase tracking-wider mb-4">Service Health</div>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <template x-for="svc in serviceStatus" :key="svc.name">
+            <div class="glass rounded-xl p-3 text-center">
+              <span class="pulse-dot mx-auto mb-2 block" :class="svc.ok ? 'green' : 'red'"></span>
+              <div class="text-xs font-600 text-white" x-text="svc.name"></div>
+              <div class="text-xs text-slate-600 font-mono" x-text="svc.port"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- MCP Server status card (Phase 6) -->
+      <div class="glass rounded-2xl p-5 border border-aether-500/15">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(58,98,245,.15)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2" stroke-linecap="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            </div>
+            <div>
+              <div class="text-sm font-600 text-white">MCP Server</div>
+              <div class="text-xs text-slate-500">Port 7950 · SSE transport · 17 tools · Claude Desktop / Cursor</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-right">
+              <div class="text-xs text-slate-500">Read tools</div>
+              <div class="text-sm font-600 text-aether-400">11</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-500">Write tools</div>
+              <div class="text-sm font-600 text-purple-400">6</div>
+            </div>
+            <button @click="activeTab='apikeys'" class="text-xs px-3 py-1.5 rounded-lg text-aether-400 border border-aether-500/30 hover:border-aether-400 hover:text-aether-300 transition">Manage Keys →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ NODES TAB ══════════════ -->
+    <div x-show="activeTab === 'nodes'" class="p-8 fade-in">
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5 flex items-center gap-3">
+          <div class="text-sm font-600 text-white">Registered Machines</div>
+          <span class="badge badge-online" x-text="machines.length + ' nodes'"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Machine ID</th>
+                <th>Address</th>
+                <th class="w-48">Capacity Score</th>
+                <th>Tags</th>
+                <th>Last Seen</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="m in machines" :key="m.id">
+                <tr class="transition cursor-pointer" @click="openMachineDetail(m)">
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <span class="pulse-dot" :class="isRecentlySeen(m.last_seen) ? 'green' : 'red'"></span>
+                      <span class="font-mono text-aether-400 font-500" x-text="m.id"></span>
+                    </div>
+                  </td>
+                  <td><span class="font-mono text-slate-300" x-text="m.address"></span></td>
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 cap-bar">
+                        <div class="cap-fill" :style="'width:' + Math.min(m.capacity_score, 100) + '%;background:' + capColor(100 - m.capacity_score)"></div>
+                      </div>
+                      <span class="text-xs font-mono text-slate-400 w-8 text-right" x-text="m.capacity_score"></span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="flex flex-wrap gap-1">
+                      <template x-for="tag in (m.tags ? m.tags.split(',') : [])" :key="tag">
+                        <span class="text-xs px-2 py-0.5 rounded-full text-slate-300" style="background:rgba(58,98,245,.15);border:1px solid rgba(58,98,245,.25)" x-text="tag.trim()"></span>
+                      </template>
+                      <span x-show="!m.tags" class="text-xs text-slate-600">—</span>
+                    </div>
+                  </td>
+                  <td><span class="text-xs text-slate-500" x-text="relTime(m.last_seen)"></span></td>
+                  <td>
+                    <span class="badge" :class="isRecentlySeen(m.last_seen) ? 'badge-online' : 'badge-offline'"
+                          x-text="isRecentlySeen(m.last_seen) ? 'Online' : 'Offline'"></span>
+                  </td>
+                  <td @click.stop>
+                    <button @click="openMachineDetail(m)" class="text-xs text-aether-400/70 hover:text-aether-300 transition">Details</button>
+                  </td>
+                </tr>
+              </template>
+              <template x-if="machines.length === 0">
+                <tr>
+                  <td colspan="7" class="text-center py-16 text-slate-600">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mx-auto mb-3 opacity-30"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                    <div class="text-sm mb-2">No machines registered yet</div>
+                    <p class="text-xs text-slate-700 max-w-xs mx-auto">Install the Node Agent on a host machine to register it with the cluster. See deployment docs for setup instructions.</p>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Machine Detail Modal -->
+      <template x-if="activeMachine">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-lg">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div>
+                <div class="text-sm font-600 text-white">Machine Detail</div>
+                <code class="text-xs text-aether-400 font-mono" x-text="activeMachine.id"></code>
+              </div>
+              <button @click="activeMachine=null" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <!-- Static info -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Address</div>
+                  <div class="font-mono text-sm text-slate-300" x-text="activeMachine.address"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Capacity Score</div>
+                  <div class="text-xl font-700 text-aether-400" x-text="activeMachine.capacity_score"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Last Seen</div>
+                  <div class="text-xs text-slate-300" x-text="relTime(activeMachine.last_seen)"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Tags</div>
+                  <div class="text-xs text-slate-300" x-text="activeMachine.tags || 'none'"></div>
+                </div>
+              </div>
+              <!-- Live capacity -->
+              <div x-show="machineCapacity">
+                <div class="text-xs font-600 text-slate-400 uppercase tracking-wider mb-3">Live Capacity</div>
+                <div class="space-y-2">
+                  <template x-for="key in ['cpu_percent','ram_percent','disk_percent']" :key="key">
+                    <div>
+                      <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span x-text="key.replace('_percent','').toUpperCase()"></span>
+                        <span class="font-mono" x-text="((machineCapacity[key]||0)).toFixed(1)+'%'"></span>
+                      </div>
+                      <div class="cap-bar"><div class="cap-fill" :style="'width:'+(machineCapacity[key]||0)+'%;background:'+capColor(machineCapacity[key]||0)"></div></div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              <button @click="refreshMachineCapacity(activeMachine.id)"
+                      class="w-full py-2 rounded-xl text-sm text-aether-400 border border-aether-500/30 hover:bg-aether-500/10 transition flex items-center justify-center gap-2">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                Refresh Live Capacity
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ══════════════ AGENTS TAB ══════════════ -->
+    <div x-show="activeTab === 'agents'" class="p-8 fade-in space-y-4">
+
+      <div class="flex justify-end">
+        <button @click="showCreateAgent=true"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-500 text-white"
+                style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New Agent
+        </button>
+      </div>
+
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5 flex items-center gap-3">
+          <div class="text-sm font-600 text-white">Agent Environments</div>
+          <span class="badge badge-running" x-text="agents.length + ' agents'"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Agent ID</th>
+                <th>Status</th>
+                <th>Machine</th>
+                <th>Load</th>
+                <th>Created</th>
+                <th>Last Seen</th>
+                <th>Metadata</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="a in agents" :key="a.id">
+                <template>
+                  <!-- Main row -->
+                  <tr class="transition cursor-pointer" @click="openAgentConsole(a)">
+                    <td><span class="font-mono text-aether-400 font-500 text-xs" x-text="a.id"></span></td>
+                    <td><span class="badge" :class="statusBadge(a.status)" x-text="a.status"></span></td>
+                    <td><span class="font-mono text-slate-400 text-xs" x-text="a.machine_id ?? '—'"></span></td>
+                    <td>
+                      <span class="text-xs font-mono px-2 py-0.5 rounded-full"
+                            style="background:rgba(58,98,245,.12);color:#608cff"
+                            x-text="(agentLoad[a.id] ?? '…') + ' tasks'"></span>
+                    </td>
+                    <td><span class="text-xs text-slate-500" x-text="relTime(a.created_at)"></span></td>
+                    <td><span class="text-xs text-slate-500" x-text="relTime(a.last_seen)"></span></td>
+                    <td @click.stop>
+                      <template x-if="editingAgentMeta === a.id">
+                        <div class="flex items-center gap-1">
+                          <input x-model="editingAgentMetaVal" @keydown.enter="saveAgentMeta(a.id)" @keydown.escape="editingAgentMeta=null"
+                                 class="text-xs font-mono bg-surface-800 border border-aether-500/40 rounded px-2 py-1 text-slate-300 outline-none w-48" placeholder='{"key":"val"}' />
+                          <button @click="saveAgentMeta(a.id)" class="text-xs text-aether-400 hover:text-aether-300">Save</button>
+                          <button @click="editingAgentMeta=null" class="text-xs text-slate-600 hover:text-slate-400">✕</button>
+                        </div>
+                      </template>
+                      <template x-if="editingAgentMeta !== a.id">
+                        <div class="flex items-center gap-1 group">
+                          <template x-if="a.metadata">
+                            <code class="text-xs text-slate-400 font-mono" x-text="truncate(JSON.stringify(a.metadata), 35)"></code>
+                          </template>
+                          <span x-show="!a.metadata" class="text-slate-600 text-xs">—</span>
+                          <button @click="startEditMeta(a)" title="Edit metadata"
+                                  class="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:text-aether-400 text-slate-600 transition ml-1">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                          </button>
+                        </div>
+                      </template>
+                    </td>
+                    <td @click.stop>
+                      <div class="flex items-center gap-1">
+                        <button @click="expandedAgent = expandedAgent === a.id ? null : a.id" title="Container controls"
+                                class="p-1.5 rounded-lg hover:bg-surface-700 transition"
+                                :class="expandedAgent === a.id ? 'text-aether-400 bg-aether-500/10' : 'text-slate-600 hover:text-slate-400'">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                        </button>
+                        <button @click="openAgentConsole(a)" title="Open console"
+                                class="p-1.5 rounded-lg hover:bg-aether-500/10 text-aether-500/50 hover:text-aether-400 transition">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                        </button>
+                        <button @click="deleteAgent(a.id)" title="Delete agent"
+                                class="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500/40 hover:text-red-400 transition">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- Container lifecycle expanded row -->
+                  <tr x-show="expandedAgent === a.id" style="background:rgba(13,18,36,.6)">
+                    <td colspan="8" class="px-6 py-3">
+                      <div class="flex items-center gap-3">
+                        <span class="text-xs text-slate-500 font-500 mr-1">Container:</span>
+                        <button @click="containerAction(a.id, 'start')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-500 transition"
+                                style="background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.25)"
+                                onmouseover="this.style.background='rgba(16,185,129,.22)'" onmouseout="this.style.background='rgba(16,185,129,.12)'">
+                          ▶ Start
+                        </button>
+                        <button @click="containerAction(a.id, 'stop')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-500 transition"
+                                style="background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.25)"
+                                onmouseover="this.style.background='rgba(239,68,68,.22)'" onmouseout="this.style.background='rgba(239,68,68,.12)'">
+                          ■ Stop
+                        </button>
+                        <button @click="containerAction(a.id, 'restart')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-500 transition"
+                                style="background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.25)"
+                                onmouseover="this.style.background='rgba(245,158,11,.22)'" onmouseout="this.style.background='rgba(245,158,11,.12)'">
+                          ↺ Restart
+                        </button>
+                        <button @click="snapshotAgent(a.id)"
+                                class="px-3 py-1.5 rounded-lg text-xs font-500 transition"
+                                style="background:rgba(58,98,245,.12);color:#608cff;border:1px solid rgba(58,98,245,.25)"
+                                onmouseover="this.style.background='rgba(58,98,245,.22)'" onmouseout="this.style.background='rgba(58,98,245,.12)'">
+                          ⬡ Snapshot
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </template>
+              <template x-if="agents.length === 0">
+                <tr>
+                  <td colspan="8" class="text-center py-16 text-slate-600">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mx-auto mb-3 opacity-30"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <div class="text-sm mb-2">No agents found</div>
+                    <button @click="showCreateAgent=true" class="text-xs text-aether-400 hover:text-aether-300">Create an agent →</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Create Agent Modal -->
+      <template x-if="showCreateAgent">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-md">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div class="text-sm font-600 text-white">Create Agent</div>
+              <button @click="showCreateAgent=false" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">Machine <span class="text-slate-600">(leave blank to auto-assign)</span></label>
+                <select x-model="newAgent.machine_id" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500">
+                  <option value="">Auto-assign (best capacity)</option>
+                  <template x-for="m in machines" :key="m.id">
+                    <option :value="m.id" x-text="m.id + ' — score ' + m.capacity_score"></option>
+                  </template>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">Metadata <span class="text-slate-600">(JSON, optional)</span></label>
+                <textarea x-model="newAgent.metadata" rows="3" placeholder='{"role": "worker"}'
+                          class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono resize-none"></textarea>
+              </div>
+              <div class="flex gap-3 pt-2">
+                <button @click="createAgent()" class="flex-1 py-2.5 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Create Agent</button>
+                <button @click="showCreateAgent=false" class="px-5 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white border border-white/10 transition">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+    </div>
+
+    <!-- ══════════════ TASKS TAB ══════════════ -->
+    <div x-show="activeTab === 'tasks'" class="p-8 fade-in space-y-4">
+
+      <!-- Header bar -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <!-- Queue snapshot toggle -->
+          <button @click="showQueueSnapshot=!showQueueSnapshot;if(showQueueSnapshot)fetchQueueSnapshot()"
+                  class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition"
+                  :class="showQueueSnapshot ? 'text-aether-300 border-aether-500/50 bg-aether-500/10' : 'text-slate-400 border-white/10 hover:text-white'">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            Queue
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button @click="showDagBuilder=true"
+                  class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-500 text-slate-300 border border-white/10 hover:text-white hover:border-aether-500/50 transition">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><line x1="7" y1="12" x2="17" y2="6"/><line x1="7" y1="12" x2="17" y2="18"/></svg>
+            DAG
+          </button>
+          <button @click="showSubmitTask=true"
+                  class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-500 text-white"
+                  style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New Task
+          </button>
+        </div>
+      </div>
+
+      <!-- Queue snapshot panel -->
+      <div x-show="showQueueSnapshot" class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-3 border-b border-white/5 flex items-center gap-3">
+          <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Priority Queue Snapshot</div>
+          <span class="text-xs text-slate-600" x-text="queueSnapshot.length + ' items'"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Task ID</th><th>Command</th><th>Priority</th><th>Affinity</th></tr></thead>
+            <tbody>
+              <template x-for="(q,i) in queueSnapshot" :key="q.id">
+                <tr>
+                  <td><span class="text-xs font-mono text-slate-600" x-text="i+1"></span></td>
+                  <td><span class="font-mono text-xs text-aether-400" x-text="q.id.substring(0,8)+'…'"></span></td>
+                  <td><span class="cmd-preview" x-text="q.cmd"></span></td>
+                  <td>
+                    <div class="prio-pips flex gap-0.5">
+                      <template x-for="i in 10" :key="i">
+                        <div class="prio-pip" :style="i <= q.priority ? 'background:'+prioColor(q.priority) : 'background:rgba(255,255,255,.07)'"></div>
+                      </template>
+                    </div>
+                  </td>
+                  <td><span class="text-xs text-slate-500" x-text="q.affinity||'—'"></span></td>
+                </tr>
+              </template>
+              <template x-if="queueSnapshot.length===0">
+                <tr><td colspan="5" class="text-center py-6 text-slate-600 text-xs">Queue is empty</td></tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tasks table -->
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5 flex items-center gap-3">
+          <div class="text-sm font-600 text-white">Task Queue</div>
+          <span class="badge badge-pending" x-text="tasks.length + ' tasks'"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Task ID</th>
+                <th>Command</th>
+                <th>Status</th>
+                <th>Priority</th>
+                <th>Agent</th>
+                <th>DAG</th>
+                <th>Submitted</th>
+                <th>Duration</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="t in tasks" :key="t.id">
+                <tr class="transition cursor-pointer" @click="openTaskDetail(t.id)">
+                  <td><span class="font-mono text-xs text-aether-400" x-text="t.id.substring(0,8) + '…'"></span></td>
+                  <td><span class="cmd-preview" x-text="t.cmd"></span></td>
+                  <td><span class="badge" :class="statusBadge(t.status)" x-text="t.status"></span></td>
+                  <td>
+                    <div class="flex items-center gap-1.5">
+                      <div class="prio-pips">
+                        <template x-for="i in 10" :key="i">
+                          <div class="prio-pip" :style="i <= t.priority ? 'background:' + prioColor(t.priority) : 'background:rgba(255,255,255,.07)'"></div>
+                        </template>
+                      </div>
+                      <span class="text-xs font-mono text-slate-500" x-text="t.priority"></span>
+                    </div>
+                  </td>
+                  <td><span class="font-mono text-xs text-slate-400" x-text="t.agent_id ? t.agent_id.substring(0,10)+'…' : '—'"></span></td>
+                  <td><span class="font-mono text-xs text-slate-400" x-text="t.dag_id ? t.dag_id.substring(0,8)+'…' : '—'"></span></td>
+                  <td><span class="text-xs text-slate-500" x-text="relTime(t.submitted_at)"></span></td>
+                  <td><span class="text-xs font-mono text-slate-500" x-text="duration(t)"></span></td>
+                  <td @click.stop>
+                    <template x-if="t.status==='pending'||t.status==='running'">
+                      <button @click="cancelTask(t.id)"
+                              class="text-xs text-red-500/60 hover:text-red-400 transition px-2 py-1 rounded hover:bg-red-500/10">
+                        Cancel
+                      </button>
+                    </template>
+                  </td>
+                </tr>
+              </template>
+              <template x-if="tasks.length === 0">
+                <tr>
+                  <td colspan="9" class="text-center py-16 text-slate-600">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mx-auto mb-3 opacity-30"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <div class="text-sm mb-2">No tasks found</div>
+                    <button @click="showSubmitTask=true" class="text-xs text-aether-400 hover:text-aether-300">Submit a task →</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Task Detail Modal -->
+      <template x-if="activeTask">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-2xl flex flex-col" style="max-height:85vh">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
+              <div>
+                <div class="text-sm font-600 text-white">Task Detail</div>
+                <code class="text-xs text-aether-400 font-mono" x-text="activeTask.id"></code>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="badge" :class="statusBadge(activeTask.status)" x-text="activeTask.status"></span>
+                <button @click="activeTask=null" class="text-slate-500 hover:text-white transition">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="p-6 space-y-4 overflow-y-auto">
+              <!-- Meta grid -->
+              <div class="grid grid-cols-3 gap-3">
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Priority</div>
+                  <div class="text-sm font-600" :style="'color:'+prioColor(activeTask.priority)" x-text="activeTask.priority"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Affinity</div>
+                  <div class="text-sm font-600 text-slate-300 font-mono" x-text="activeTask.affinity||'none'"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Timeout</div>
+                  <div class="text-sm font-600 text-slate-300 font-mono" x-text="activeTask.timeout ? activeTask.timeout+'s' : '—'"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Submitted</div>
+                  <div class="text-xs text-slate-300" x-text="activeTask.submitted_at ? new Date(activeTask.submitted_at).toLocaleString() : '—'"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Started</div>
+                  <div class="text-xs text-slate-300" x-text="activeTask.started_at ? new Date(activeTask.started_at).toLocaleString() : '—'"></div>
+                </div>
+                <div class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Duration</div>
+                  <div class="text-sm font-600 text-slate-300 font-mono" x-text="duration(activeTask)"></div>
+                </div>
+              </div>
+              <!-- Agent + DAG -->
+              <div x-show="activeTask.agent_id || activeTask.dag_id" class="grid grid-cols-2 gap-3">
+                <div x-show="activeTask.agent_id" class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">Agent</div>
+                  <code class="text-xs text-aether-400 font-mono" x-text="activeTask.agent_id"></code>
+                </div>
+                <div x-show="activeTask.dag_id" class="glass rounded-xl p-3">
+                  <div class="text-xs text-slate-500 mb-1">DAG ID</div>
+                  <code class="text-xs text-aether-400 font-mono" x-text="activeTask.dag_id"></code>
+                </div>
+              </div>
+              <!-- Command -->
+              <div>
+                <div class="text-xs text-slate-500 mb-2">Command</div>
+                <pre class="font-mono text-xs text-aether-300 bg-surface-800 rounded-xl px-4 py-3 overflow-x-auto border border-white/5 whitespace-pre-wrap" x-text="activeTask.cmd"></pre>
+              </div>
+              <!-- Dependencies -->
+              <div x-show="activeTask.deps && activeTask.deps.length > 0">
+                <div class="text-xs text-slate-500 mb-2">Dependencies</div>
+                <div class="flex flex-wrap gap-2">
+                  <template x-for="dep in (activeTask.deps||[])" :key="dep">
+                    <code class="text-xs font-mono text-slate-400 bg-surface-800 rounded px-2 py-1 border border-white/5" x-text="dep"></code>
+                  </template>
+                </div>
+              </div>
+              <!-- Output -->
+              <div x-show="activeTask.output">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="text-xs text-slate-500">Output</div>
+                  <span x-show="activeTask.exit_code !== null && activeTask.exit_code !== undefined"
+                        class="text-xs font-mono px-2 py-0.5 rounded"
+                        :class="activeTask.exit_code===0 ? 'text-emerald-400 bg-emerald-500/10' : 'text-red-400 bg-red-500/10'"
+                        x-text="'exit ' + activeTask.exit_code"></span>
+                </div>
+                <pre class="log-viewer bg-surface-900 rounded-xl px-4 py-3 border border-white/5" x-text="activeTask.output"></pre>
+              </div>
+              <!-- Cancel button in modal -->
+              <template x-if="activeTask.status==='pending'||activeTask.status==='running'">
+                <button @click="cancelTask(activeTask.id);activeTask=null"
+                        class="w-full py-2.5 rounded-xl text-sm font-500 text-red-400 border border-red-500/30 hover:bg-red-500/10 transition">
+                  Cancel Task
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Submit Task Modal (8c) -->
+      <template x-if="showSubmitTask">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-lg">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div class="text-sm font-600 text-white">Submit Task</div>
+              <button @click="showSubmitTask=false" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">Command <span class="text-red-400">*</span></label>
+                <textarea x-model="newTask.cmd" rows="3" placeholder="python /workspace/run.py"
+                          class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono resize-none"></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1.5">Priority <span class="font-mono text-aether-400" x-text="newTask.priority"></span></label>
+                  <input type="range" min="1" max="10" x-model.number="newTask.priority"
+                         class="w-full accent-aether-500 h-1.5 rounded cursor-pointer" />
+                  <div class="flex justify-between text-xs text-slate-600 mt-1"><span>1</span><span>10</span></div>
+                </div>
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1.5">Affinity</label>
+                  <select x-model="newTask.affinity" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500">
+                    <option value="">None</option>
+                    <option value="gpu">GPU</option>
+                    <option value="high-ram">High-RAM</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1.5">Agent ID <span class="text-slate-600">(optional)</span></label>
+                  <input x-model="newTask.agent_id" placeholder="auto-assign"
+                         class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+                </div>
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1.5">Timeout (seconds)</label>
+                  <input x-model.number="newTask.timeout" type="number" placeholder="300"
+                         class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                </div>
+              </div>
+              <div class="flex gap-3 pt-2">
+                <button @click="submitTask()" class="flex-1 py-2.5 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Submit Task</button>
+                <button @click="showSubmitTask=false" class="px-5 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white border border-white/10 transition">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+    </div>
+
+    <!-- ══════════════ DEPLOYMENTS TAB ══════════════ -->
+    <div x-show="activeTab === 'deployments'" class="p-8 fade-in">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+
+        <!-- Empty state -->
+        <template x-if="sites.length === 0">
+          <div class="col-span-full flex flex-col items-center justify-center py-24 text-slate-600">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mb-4 opacity-30">
+              <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <span class="text-sm mb-2">No sites deployed yet</span>
+            <button @click="activeTab='projects'" class="text-xs text-aether-400 hover:text-aether-300 mt-1">Go to Projects to deploy a site →</button>
+          </div>
+        </template>
+
+        <template x-for="s in sites" :key="s.site_id">
+          <div class="glass rounded-2xl p-5 glass-hover transition space-y-4">
+            <!-- Header -->
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="font-600 text-white text-sm" x-text="s.site_id"></div>
+                <div class="text-xs text-aether-400 font-mono mt-0.5" x-text="s.domain"></div>
+              </div>
+              <span class="badge" :class="s.container_status === 'running' ? 'badge-running' : 'badge-stopped'"
+                    x-text="s.container_status ?? 'unknown'"></span>
+            </div>
+
+            <!-- Image -->
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+              <span class="font-mono" x-text="s.image ?? '—'"></span>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-2 pt-1 flex-wrap">
+              <button @click="fetchLogs(s.site_id)"
+                      class="flex-1 text-xs py-1.5 rounded-lg text-slate-400 hover:text-white border border-white/10 hover:border-aether-500/50 transition">
+                Logs
+              </button>
+              <button @click="openRedeploy(s)"
+                      class="flex-1 text-xs py-1.5 rounded-lg text-aether-400 hover:text-aether-300 border border-aether-500/30 hover:border-aether-400 transition">
+                Redeploy
+              </button>
+              <button @click="checkSiteSSL(s.site_id)"
+                      class="flex-1 text-xs py-1.5 rounded-lg text-slate-400 hover:text-white border border-white/10 hover:border-aether-500/50 transition">
+                SSL
+              </button>
+              <a :href="'https://' + s.domain" target="_blank"
+                 class="text-xs py-1.5 px-3 rounded-lg text-center text-aether-400 hover:text-aether-300 border border-aether-500/30 hover:border-aether-400 transition">
+                ↗
+              </a>
+            </div>
+          </div>
+        </template>
+
+      </div>
+
+      <!-- Redeploy Modal -->
+      <template x-if="redeploySite">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-md">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div class="text-sm font-600 text-white">Redeploy — <span class="text-aether-400 font-mono" x-text="redeploySite.site_id"></span></div>
+              <button @click="redeploySite=null" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">New Docker Image <span class="text-red-400">*</span></label>
+                <input x-model="redeployImage" :placeholder="redeploySite.image"
+                       class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+                <div class="text-xs text-slate-600 mt-1">Current: <span class="text-slate-400 font-mono" x-text="redeploySite.image"></span></div>
+              </div>
+              <div class="flex gap-3 pt-2">
+                <button @click="redeploySiteSubmit()" class="flex-1 py-2.5 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Redeploy</button>
+                <button @click="redeploySite=null" class="px-5 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white border border-white/10 transition">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Log Viewer Modal -->
+      <template x-if="activeLogs">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.7);backdrop-filter:blur(6px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-3xl flex flex-col" style="max-height:80vh">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div class="text-sm font-600 text-white">Logs — <span class="text-aether-400 font-mono" x-text="activeLogsId"></span></div>
+              <button @click="activeLogs = null" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 flex-1 overflow-y-auto">
+              <pre class="log-viewer" x-text="activeLogs"></pre>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ══════════════ PROJECTS TAB ══════════════ -->
+    <div x-show="activeTab === 'projects'" class="p-8 fade-in space-y-5">
+      <div class="flex justify-end">
+        <button @click="showCreateProject=true" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New Project</button>
+      </div>
+      <template x-if="projects.length===0"><div class="flex flex-col items-center py-20 text-slate-600"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="opacity-30 mb-3"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span class="text-sm">No projects yet</span><button @click="showCreateProject=true" class="mt-3 text-xs text-aether-400 hover:text-aether-300">Create your first project →</button></div></template>
+      <div class="space-y-4">
+        <template x-for="proj in projects" :key="proj.id">
+          <div class="glass rounded-2xl overflow-hidden">
+            <div class="px-6 py-4 flex items-center gap-4 cursor-pointer hover:bg-white/2 transition" @click="proj._expanded=!proj._expanded">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:rgba(58,98,245,.15)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>
+              <div class="flex-1 min-w-0"><div class="font-600 text-white text-sm" x-text="proj.name"></div><div class="text-xs text-aether-400 font-mono truncate" x-text="proj.base_domain"></div></div>
+              <div class="text-xs text-slate-500 hidden lg:block" x-text="Object.keys(proj.subdomains||{}).length + ' subdomains'"></div>
+              <span class="badge" :class="proj.status==='active'?'badge-running':'badge-stopped'" x-text="proj.status"></span>
+              <button @click.stop="shutdownProject(proj.id)" title="Shut Down" class="p-1.5 rounded-lg hover:bg-yellow-500/10 text-yellow-500/60 hover:text-yellow-400 transition"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
+              <button @click.stop="deleteProject(proj.id)" title="Delete" class="p-1.5 rounded-lg hover:bg-red-500/10 text-red-500/60 hover:text-red-400 transition"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-slate-600 flex-shrink-0" :style="proj._expanded?'transform:rotate(180deg)':''"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <div x-show="proj._expanded" class="border-t border-white/5">
+              <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Subdomain</th><th>Env</th><th>Full Domain</th><th>Image</th><th>Port</th><th>Deployed</th><th>Health</th><th></th></tr></thead><tbody>
+                <template x-for="(s,key) in (proj.subdomains||{})" :key="key">
+                  <tr>
+                    <td><span class="font-mono text-xs text-aether-400" x-text="s.subdomain"></span></td>
+                    <td><span class="badge" :class="s.environment==='staging' ? 'badge-staging' : 'badge-production'" x-text="s.environment||'production'"></span></td>
+                    <td><a :href="'https://'+s.full_domain" target="_blank" class="text-xs font-mono text-slate-300 hover:text-aether-400" x-text="s.full_domain"></a></td>
+                    <td><span class="text-xs font-mono text-slate-400" x-text="s.image"></span></td>
+                    <td><span class="text-xs text-slate-500" x-text="s.internal_port"></span></td>
+                    <td><span class="text-xs text-slate-500" x-text="relTime(s.deployed_at)"></span></td>
+                    <td>
+                      <div class="flex items-center gap-1.5">
+                        <span class="pulse-dot" :class="healthDot(s.full_domain)"></span>
+                        <span class="text-xs text-slate-500" x-text="healthFor(s.full_domain) ? (healthFor(s.full_domain).latency_ms ? healthFor(s.full_domain).latency_ms + 'ms' : (healthFor(s.full_domain).up ? 'up' : 'down')) : '—'"></span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="flex items-center gap-2">
+                        <button @click="openHistory(proj.id, s.subdomain)" class="text-xs text-aether-400/70 hover:text-aether-300 transition" title="Version history">History</button>
+                        <button @click="rollback(proj.id, s.subdomain)" class="text-xs text-yellow-500/60 hover:text-yellow-400 transition" title="Rollback to previous">Rollback</button>
+                        <button @click="removeSubdomain(proj.id,s.subdomain)" class="text-xs text-red-500/60 hover:text-red-400 transition">Remove</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- History drawer -->
+                  <template x-if="showHistory===proj.id+'/'+s.subdomain">
+                    <tr>
+                      <td colspan="8" class="p-0">
+                        <div class="px-6 py-4 border-t border-aether-500/20" style="background:rgba(58,98,245,.04)">
+                          <div class="flex items-center justify-between mb-3">
+                            <div class="text-xs font-600 text-aether-400">Version History — <span class="font-mono" x-text="s.subdomain"></span></div>
+                            <button @click="showHistory=null" class="text-slate-600 hover:text-slate-300 text-xs">Close ✕</button>
+                          </div>
+                          <template x-if="historyData.length===0">
+                            <div class="text-xs text-slate-600 py-2">No history recorded yet.</div>
+                          </template>
+                          <div class="space-y-2">
+                            <template x-for="(h,i) in historyData" :key="i">
+                              <div class="flex items-center gap-3 text-xs glass rounded-lg px-4 py-2">
+                                <span class="text-slate-500 font-mono w-5 text-right" x-text="historyData.length - i"></span>
+                                <span class="font-mono text-aether-400 flex-1" x-text="h.image"></span>
+                                <span class="badge" :class="h.environment==='staging'?'badge-staging':'badge-production'" x-text="h.environment||'production'"></span>
+                                <span class="text-slate-500" x-text="relTime(h.deployed_at)"></span>
+                                <span x-show="h.notes" class="text-slate-600 max-w-xs truncate" x-text="h.notes"></span>
+                              </div>
+                            </template>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </template>
+                </template>
+                <template x-if="Object.keys(proj.subdomains||{}).length===0"><tr><td colspan="8" class="text-center py-6 text-slate-600 text-xs">No subdomains yet</td></tr></template>
+              </tbody></table></div>
+              <div x-show="showAddSubdomain===proj.id" class="px-6 py-4 border-t border-white/5 space-y-3">
+                <div class="text-xs font-600 text-slate-400">Add Subdomain</div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div><label class="text-xs text-slate-500 block mb-1">Subdomain prefix</label><input x-model="newSubdomain.subdomain" placeholder="api" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" /><div class="text-xs text-slate-600 mt-1" x-text="(newSubdomain.subdomain||'prefix')+'.'+proj.base_domain"></div></div>
+                  <div><label class="text-xs text-slate-500 block mb-1">Docker image</label><input x-model="newSubdomain.image" placeholder="nginx:latest" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" /></div>
+                  <div><label class="text-xs text-slate-500 block mb-1">Internal port</label><input x-model.number="newSubdomain.internal_port" type="number" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" /></div>
+                  <div>
+                    <label class="text-xs text-slate-500 block mb-1">Environment</label>
+                    <select x-model="newSubdomain.environment" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500">
+                      <option value="production">production</option>
+                      <option value="staging">staging</option>
+                    </select>
+                    <div class="text-xs text-slate-600 mt-1" x-show="newSubdomain.environment==='staging'">Staging gets a <span class="text-purple-400 font-mono">-staging</span> suffix on the domain</div>
+                  </div>
+                  <div><label class="text-xs text-slate-500 block mb-1">Env vars (KEY=VALUE per line)</label><textarea x-model="newSubdomain.env_vars" rows="2" class="w-full text-xs rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-400 outline-none focus:border-aether-500 font-mono resize-none"></textarea></div>
+                  <div class="col-span-2"><label class="text-xs text-slate-500 block mb-1">Deploy notes <span class="text-slate-600">(optional — stored in version history)</span></label><input x-model="newSubdomain.notes" placeholder="e.g. fix login bug, bump to v2.1" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" /></div>
+                </div>
+                <div class="flex gap-2"><button @click="deploySubdomain(proj.id)" class="px-4 py-1.5 rounded-lg text-xs font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Deploy</button><button @click="showAddSubdomain=null" class="px-4 py-1.5 rounded-lg text-xs text-slate-400 border border-white/10 hover:text-white transition">Cancel</button></div>
+              </div>
+              <div x-show="showAddSubdomain!==proj.id" class="px-6 py-3 border-t border-white/5">
+                <button @click="showAddSubdomain=proj.id;newSubdomain={subdomain:'',image:'',internal_port:8080,env_vars:'',environment:'production',notes:''}" class="text-xs text-aether-400 hover:text-aether-300 flex items-center gap-1.5"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add subdomain</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+      <template x-if="showCreateProject">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-md">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5"><div class="text-sm font-600 text-white">New Project</div><button @click="showCreateProject=false" class="text-slate-500 hover:text-white"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+            <div class="p-6 space-y-4">
+              <div><label class="text-xs text-slate-500 block mb-1.5">Project ID <span class="text-slate-600">(slug)</span></label><input x-model="newProject.id" placeholder="shopfront" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" /></div>
+              <div><label class="text-xs text-slate-500 block mb-1.5">Display Name</label><input x-model="newProject.name" placeholder="Shopfront" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" /></div>
+              <div><label class="text-xs text-slate-500 block mb-1.5">Base Domain</label><input x-model="newProject.base_domain" placeholder="shopfront.io" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" /><div class="text-xs text-slate-600 mt-1">e.g. <span class="text-aether-500 font-mono" x-text="(newProject.base_domain?'api.'+newProject.base_domain:'api.yourdomain.com')"></span></div></div>
+              <div><label class="text-xs text-slate-500 block mb-1.5">Description</label><input x-model="newProject.description" placeholder="Optional" class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" /></div>
+              <div class="flex gap-3 pt-2"><button @click="createProject()" class="flex-1 py-2.5 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Create Project</button><button @click="showCreateProject=false" class="px-5 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white border border-white/10 transition">Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ══════════════ AGENT CONSOLE DRAWER (Phase 9) ══════════════ -->
+    <template x-if="activeAgentConsole">
+      <div class="fixed inset-0 z-[9990] flex" style="background:rgba(0,0,0,.6);backdrop-filter:blur(4px)" @click.self="activeAgentConsole=null">
+        <!-- Drawer -->
+        <div class="ml-auto w-full max-w-2xl glass flex flex-col h-full" style="border-left:1px solid rgba(58,98,245,.25);box-shadow:-8px 0 48px rgba(8,12,24,.8)">
+
+          <!-- Header -->
+          <div class="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
+            <div>
+              <div class="text-sm font-600 text-white">Agent Console</div>
+              <code class="text-xs text-aether-400 font-mono" x-text="activeAgentConsole.id"></code>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="badge" :class="statusBadge(activeAgentConsole.status)" x-text="activeAgentConsole.status"></span>
+              <button @click="activeAgentConsole=null" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-tab bar -->
+          <div class="flex border-b border-white/5 flex-shrink-0">
+            <template x-for="tab in ['shell','browser','vault','files']" :key="tab">
+              <button @click="agentConsoleTab=tab"
+                      class="px-5 py-3 text-xs font-600 uppercase tracking-wider transition border-b-2"
+                      :class="agentConsoleTab===tab ? 'text-aether-400 border-aether-500' : 'text-slate-500 border-transparent hover:text-slate-300'"
+                      x-text="tab"></button>
+            </template>
+          </div>
+
+          <!-- ── SHELL TAB ── -->
+          <div x-show="agentConsoleTab==='shell'" class="flex flex-col flex-1 overflow-hidden">
+            <div class="flex-1 p-4 overflow-y-auto" id="shellOutputPane">
+              <pre class="font-mono text-xs text-slate-300 whitespace-pre-wrap leading-relaxed" x-text="shellOutput || 'Ready. Type a command below.'"></pre>
+            </div>
+            <div class="border-t border-white/5 p-4 flex gap-3 flex-shrink-0">
+              <div class="flex-1 flex items-center gap-2 glass rounded-xl px-3 py-2 border border-white/10 focus-within:border-aether-500">
+                <span class="text-aether-500 font-mono text-xs">$</span>
+                <input x-model="shellInput" @keydown.enter="runShellCmd()"
+                       @keydown.up.prevent="shellHistoryUp()" @keydown.down.prevent="shellHistoryDown()"
+                       placeholder="python script.py …" id="shellInput"
+                       class="flex-1 bg-transparent text-sm text-slate-300 outline-none font-mono placeholder-slate-600" />
+              </div>
+              <button @click="runShellCmd()"
+                      class="px-4 py-2 rounded-xl text-sm font-500 text-white flex-shrink-0"
+                      style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Run</button>
+              <button @click="shellOutput=''" class="px-3 py-2 rounded-xl text-xs text-slate-500 hover:text-white border border-white/10 transition" title="Clear">✕</button>
+            </div>
+          </div>
+
+          <!-- ── BROWSER TAB ── -->
+          <div x-show="agentConsoleTab==='browser'" class="flex flex-col flex-1 overflow-hidden p-4 space-y-4 overflow-y-auto">
+            <!-- URL bar -->
+            <div class="flex gap-2">
+              <input x-model="browserUrl" placeholder="https://example.com" @keydown.enter="browserNavigate()"
+                     class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+              <button @click="browserNavigate()" class="px-4 py-2 rounded-lg text-sm text-white flex-shrink-0" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Go</button>
+              <button @click="browserScreenshot()" class="px-3 py-2 rounded-lg text-xs text-slate-400 border border-white/10 hover:text-white transition" title="Screenshot">📷</button>
+              <button @click="browserGetContent()" class="px-3 py-2 rounded-lg text-xs text-slate-400 border border-white/10 hover:text-white transition" title="Get HTML">HTML</button>
+            </div>
+            <!-- Screenshot -->
+            <template x-if="browserScreenshotData">
+              <div>
+                <div class="text-xs text-slate-500 mb-2">Screenshot</div>
+                <img :src="'data:image/png;base64,'+browserScreenshotData" class="w-full rounded-xl border border-white/10" />
+              </div>
+            </template>
+            <!-- HTML content -->
+            <template x-if="browserContent">
+              <div>
+                <div class="text-xs text-slate-500 mb-2">Page Content</div>
+                <pre class="log-viewer bg-surface-900 rounded-xl px-4 py-3 border border-white/5" x-text="browserContent"></pre>
+              </div>
+            </template>
+            <!-- Actions panel -->
+            <div class="glass rounded-xl p-4 space-y-3">
+              <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Actions</div>
+              <div class="flex gap-2">
+                <template x-for="act in ['click','type','evaluate']" :key="act">
+                  <button @click="browserActionTab=act"
+                          class="flex-1 py-1.5 rounded-lg text-xs transition"
+                          :class="browserActionTab===act ? 'text-white bg-aether-500/20 border border-aether-500/50' : 'text-slate-500 border border-white/10 hover:text-white'">
+                    <span x-text="act"></span>
+                  </button>
+                </template>
+              </div>
+              <div x-show="browserActionTab==='click'" class="flex gap-2">
+                <input x-model="browserActionSelector" placeholder="CSS selector" class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+                <button @click="doBrowserAction('click')" class="px-4 py-2 rounded-lg text-sm text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Click</button>
+              </div>
+              <div x-show="browserActionTab==='type'" class="space-y-2">
+                <input x-model="browserActionSelector" placeholder="CSS selector" class="w-full text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+                <div class="flex gap-2">
+                  <input x-model="browserActionValue" placeholder="Text to type" class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                  <button @click="doBrowserAction('type')" class="px-4 py-2 rounded-lg text-sm text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Type</button>
+                </div>
+              </div>
+              <div x-show="browserActionTab==='evaluate'" class="flex gap-2">
+                <input x-model="browserActionValue" placeholder="document.title" class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+                <button @click="doBrowserAction('evaluate')" class="px-4 py-2 rounded-lg text-sm text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Eval</button>
+              </div>
+              <div x-show="browserActionResult" class="font-mono text-xs text-emerald-400 bg-emerald-500/5 rounded-lg px-3 py-2" x-text="browserActionResult"></div>
+            </div>
+          </div>
+
+          <!-- ── VAULT TAB ── -->
+          <div x-show="agentConsoleTab==='vault'" class="flex flex-col flex-1 overflow-hidden p-4 space-y-4 overflow-y-auto">
+            <div class="glass rounded-xl p-4 space-y-3">
+              <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Store Credential</div>
+              <div class="grid grid-cols-2 gap-2">
+                <input x-model="newVaultKey" placeholder="Key name" class="text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                <input x-model="newVaultValue" type="password" placeholder="Value (secret)" class="text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+              </div>
+              <button @click="storeVaultKey()" class="w-full py-2 rounded-lg text-sm text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Store</button>
+            </div>
+            <div class="glass rounded-xl overflow-hidden">
+              <div class="px-4 py-3 border-b border-white/5 text-xs font-600 text-slate-400 uppercase tracking-wider">Stored Keys</div>
+              <table class="data-table">
+                <thead><tr><th>Key</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="k in vaultKeys" :key="k">
+                    <tr>
+                      <td><code class="font-mono text-xs text-aether-400" x-text="k"></code></td>
+                      <td>
+                        <div class="flex gap-2">
+                          <button @click="copyVaultValue(k)" class="text-xs text-aether-400/70 hover:text-aether-300">Copy value</button>
+                          <button @click="deleteVaultKey(k)" class="text-xs text-red-500/60 hover:text-red-400">Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  </template>
+                  <template x-if="vaultKeys.length===0">
+                    <tr><td colspan="2" class="text-center py-6 text-slate-600 text-xs">No credentials stored</td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ── FILES TAB ── -->
+          <div x-show="agentConsoleTab==='files'" class="flex flex-col flex-1 overflow-hidden p-4 space-y-3 overflow-y-auto">
+            <!-- Breadcrumb -->
+            <div class="flex items-center gap-2 text-xs font-mono">
+              <span class="text-slate-500">Path:</span>
+              <span class="text-aether-400" x-text="filePath"></span>
+              <button @click="filePath='/workspace';fetchFileList(activeAgentConsole.id)" class="ml-auto text-slate-500 hover:text-slate-300 text-xs">Reset</button>
+            </div>
+            <!-- File list -->
+            <div x-show="!activeFile" class="glass rounded-xl overflow-hidden">
+              <table class="data-table">
+                <thead><tr><th>Name</th><th>Size</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="f in fileList" :key="f.path">
+                    <tr>
+                      <td>
+                        <div class="flex items-center gap-2">
+                          <svg x-show="f.type==='dir'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                          <svg x-show="f.type!='dir'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                          <span class="text-sm text-slate-300 font-mono" x-text="f.name"></span>
+                        </div>
+                      </td>
+                      <td><span class="text-xs text-slate-500" x-text="f.size ? (f.size/1024).toFixed(1)+'KB' : '—'"></span></td>
+                      <td>
+                        <button x-show="f.type!='dir'" @click="openFile(f.path)" class="text-xs text-aether-400/70 hover:text-aether-300">Open</button>
+                        <button x-show="f.type==='dir'" @click="filePath=f.path;fetchFileList(activeAgentConsole.id)" class="text-xs text-aether-400/70 hover:text-aether-300">Enter</button>
+                      </td>
+                    </tr>
+                  </template>
+                  <template x-if="fileList.length===0">
+                    <tr><td colspan="3" class="text-center py-6 text-slate-600 text-xs">Empty directory</td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <!-- File editor -->
+            <div x-show="activeFile" class="flex flex-col flex-1 space-y-3">
+              <div class="flex items-center justify-between">
+                <code class="text-xs text-aether-400 font-mono" x-text="activeFile"></code>
+                <div class="flex gap-2">
+                  <button @click="saveFile()" class="text-xs px-3 py-1.5 rounded-lg text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Save</button>
+                  <button @click="activeFile=null" class="text-xs px-3 py-1.5 rounded-lg text-slate-400 border border-white/10 hover:text-white transition">Close</button>
+                </div>
+              </div>
+              <textarea x-model="fileContent" class="flex-1 font-mono text-xs text-slate-300 bg-surface-900 rounded-xl px-4 py-3 border border-white/5 outline-none focus:border-aether-500 resize-none" style="min-height:300px"></textarea>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </template>
+
+    <!-- ══════════════ HEALTH TAB (Phase 2) ══════════════ -->
+    <div x-show="activeTab === 'health'" class="p-8 fade-in space-y-6">
+
+      <!-- Summary strip -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-white" x-text="Object.keys(healthData).length"></div>
+          <div class="text-xs text-slate-400 mt-1">Domains Monitored</div>
+        </div>
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-emerald-400" x-text="Object.values(healthData).filter(h=>h.up===true).length"></div>
+          <div class="text-xs text-slate-400 mt-1">Healthy</div>
+        </div>
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-red-400" x-text="Object.values(healthData).filter(h=>h.up===false).length"></div>
+          <div class="text-xs text-slate-400 mt-1">Down / Unreachable</div>
+        </div>
+      </div>
+
+      <!-- Domain health table -->
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5 flex items-center justify-between">
+          <div class="text-sm font-600 text-white">Subdomain Health</div>
+          <span class="text-xs text-slate-500">Polled every 60s · <span class="font-mono text-aether-400" x-text="lastUpdated"></span></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Status</th>
+                <th>HTTP</th>
+                <th>Latency</th>
+                <th>SSL Expiry</th>
+                <th>Last Checked</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(h, domain) in healthData" :key="domain">
+                <tr>
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <span class="pulse-dot" :class="h.up===true ? (h.latency_ms > 800 ? 'yellow' : 'green') : 'red'"></span>
+                      <a :href="'https://'+domain" target="_blank" class="font-mono text-sm text-slate-300 hover:text-aether-400" x-text="domain"></a>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="badge" :class="h.up===true ? (h.latency_ms > 800 ? 'badge-degraded' : 'badge-healthy') : 'badge-down'"
+                          x-text="h.up===true ? (h.latency_ms > 800 ? 'Slow' : 'Healthy') : 'Down'"></span>
+                  </td>
+                  <td>
+                    <span class="font-mono text-xs" :class="h.http_status >= 200 && h.http_status < 400 ? 'text-emerald-400' : 'text-red-400'" x-text="h.http_status || '—'"></span>
+                  </td>
+                  <td>
+                    <span class="font-mono text-xs" :class="h.latency_ms > 800 ? 'text-yellow-400' : 'text-slate-300'" x-text="h.latency_ms ? h.latency_ms + ' ms' : '—'"></span>
+                  </td>
+                  <td>
+                    <template x-if="sslDaysLeft(h) !== null">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono text-xs" :style="'color:' + sslColor(sslDaysLeft(h))" x-text="sslDaysLeft(h) + 'd'"></span>
+                        <span class="text-xs text-slate-600" x-text="sslDaysLeft(h) < 14 ? '⚠ renew soon' : ''"></span>
+                      </div>
+                    </template>
+                    <span x-show="sslDaysLeft(h) === null" class="text-xs text-slate-600">—</span>
+                  </td>
+                  <td><span class="text-xs text-slate-500" x-text="relTime(h.checked_at)"></span></td>
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <button @click="forceCheckDomain(domain)" class="text-xs text-aether-400/70 hover:text-aether-300 transition">Check now</button>
+                      <button @click="toggleHealthChart(domain)" class="text-xs text-slate-500 hover:text-slate-300 transition" x-text="healthChartDomain===domain ? 'Hide' : 'History'"></button>
+                    </div>
+                  </td>
+                </tr>
+                <!-- Inline history chart row -->
+                <template x-if="healthChartDomain===domain">
+                  <tr>
+                    <td colspan="7" class="p-0">
+                      <div class="px-6 py-4 border-t border-aether-500/20" style="background:rgba(58,98,245,.03)">
+                        <div class="text-xs text-slate-500 mb-3">Latency history — <span class="text-aether-400 font-mono" x-text="domain"></span></div>
+                        <div style="position:relative;height:120px;width:100%">
+                          <canvas :id="'healthChart_'+domain"></canvas>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </template>
+              <template x-if="Object.keys(healthData).length === 0">
+                <tr>
+                  <td colspan="7" class="text-center py-16 text-slate-600">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mx-auto mb-3 opacity-30"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    <div class="text-sm">No health data yet — deploy subdomains to start monitoring</div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ TRAFFIC TAB (Phase 5) ══════════════ -->
+    <div x-show="activeTab === 'traffic'" class="p-8 fade-in space-y-6">
+
+      <!-- Summary strip -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-white" x-text="Object.values(trafficData).reduce((a,t)=>a+(t.requests_24h||0),0).toLocaleString()"></div>
+          <div class="text-xs text-slate-400 mt-1">Total Requests (24h)</div>
+        </div>
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-red-400" x-text="Object.values(trafficData).reduce((a,t)=>a+(t.errors_24h||0),0).toLocaleString()"></div>
+          <div class="text-xs text-slate-400 mt-1">Total Errors (24h)</div>
+        </div>
+        <div class="glass rounded-2xl p-5 stat-card">
+          <div class="text-2xl font-800 text-aether-400" x-text="Object.keys(trafficData).length"></div>
+          <div class="text-xs text-slate-400 mt-1">Active Domains</div>
+        </div>
+      </div>
+
+      <!-- Top domains bar chart (11c) -->
+      <template x-if="Object.keys(trafficData).length > 0">
+        <div class="glass rounded-2xl p-6">
+          <div class="text-sm font-600 text-white mb-4">Top Domains by Request Volume <span class="text-xs font-400 text-slate-500 ml-2">24h</span></div>
+          <div class="space-y-2">
+            <template x-for="[domain, t] in Object.entries(trafficData).sort((a,b)=>(b[1].requests_24h||0)-(a[1].requests_24h||0)).slice(0,8)" :key="domain">
+              <div class="flex items-center gap-3">
+                <div class="w-40 text-xs font-mono text-slate-400 truncate" x-text="domain"></div>
+                <div class="flex-1 cap-bar">
+                  <div class="cap-fill transition-all duration-700"
+                       :style="'width:' + Math.min(((t.requests_24h||0) / Math.max(...Object.values(trafficData).map(x=>x.requests_24h||0), 1)) * 100, 100) + '%;background:#3a62f5'"></div>
+                </div>
+                <div class="text-xs font-mono text-slate-400 w-16 text-right" x-text="(t.requests_24h||0).toLocaleString()"></div>
+                <div class="text-xs font-mono w-14 text-right"
+                     :class="(t.errors_24h||0)>0 ? 'text-red-400' : 'text-slate-600'"
+                     x-text="(t.errors_24h||0) > 0 ? (t.errors_24h||0) + ' err' : ''"></div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Traffic table -->
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5">
+          <div class="text-sm font-600 text-white">Per-Domain Traffic</div>
+          <div class="text-xs text-slate-500 mt-0.5">Parsed from Caddy JSON access logs · rolling 24h window</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Requests (24h)</th>
+                <th>Errors (24h)</th>
+                <th>Error Rate</th>
+                <th>Avg Latency</th>
+                <th>Bandwidth</th>
+                <th>Last Request</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(t, domain) in trafficData" :key="domain">
+                <tr>
+                  <td>
+                    <a :href="'https://'+domain" target="_blank" class="font-mono text-sm text-slate-300 hover:text-aether-400" x-text="domain"></a>
+                  </td>
+                  <td>
+                    <span class="font-mono text-sm text-white" x-text="(t.requests_24h||0).toLocaleString()"></span>
+                  </td>
+                  <td>
+                    <span class="font-mono text-sm" :class="(t.errors_24h||0)>0 ? 'text-red-400' : 'text-slate-500'" x-text="(t.errors_24h||0).toLocaleString()"></span>
+                  </td>
+                  <td>
+                    <template x-if="(t.requests_24h||0) > 0">
+                      <div class="flex items-center gap-2">
+                        <div class="w-16 cap-bar">
+                          <div class="cap-fill" :style="'width:' + Math.min(((t.errors_24h||0)/(t.requests_24h||1)*100),100) + '%;background:' + ((t.errors_24h||0)/(t.requests_24h||1) > 0.05 ? '#f87171' : '#34d399')"></div>
+                        </div>
+                        <span class="text-xs font-mono text-slate-400" x-text="((t.errors_24h||0)/(t.requests_24h||1)*100).toFixed(1)+'%'"></span>
+                      </div>
+                    </template>
+                    <span x-show="!(t.requests_24h>0)" class="text-slate-600 text-xs">—</span>
+                  </td>
+                  <td>
+                    <span class="font-mono text-xs text-slate-300" x-text="t.avg_latency_ms ? t.avg_latency_ms.toFixed(0)+' ms' : '—'"></span>
+                  </td>
+                  <td>
+                    <span class="text-xs text-slate-400" x-text="t.bytes_24h ? (t.bytes_24h/1048576).toFixed(1)+' MB' : '—'"></span>
+                  </td>
+                  <td>
+                    <span class="text-xs text-slate-500" x-text="relTime(t.last_request_at)"></span>
+                  </td>
+                  <td>
+                    <button @click="toggleTrafficChart(domain)" class="text-xs text-slate-500 hover:text-slate-300 transition" x-text="trafficChartDomain===domain ? 'Hide' : 'History'"></button>
+                  </td>
+                </tr>
+                <!-- Inline traffic history chart row -->
+                <template x-if="trafficChartDomain===domain">
+                  <tr>
+                    <td colspan="8" class="p-0">
+                      <div class="px-6 py-4 border-t border-aether-500/20" style="background:rgba(58,98,245,.03)">
+                        <div class="text-xs text-slate-500 mb-3">Request &amp; error history — <span class="text-aether-400 font-mono" x-text="domain"></span></div>
+                        <div style="position:relative;height:140px;width:100%">
+                          <canvas :id="'trafficChart_'+domain"></canvas>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </template>
+              <template x-if="Object.keys(trafficData).length === 0">
+                <tr>
+                  <td colspan="7" class="text-center py-16 text-slate-600">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="mx-auto mb-3 opacity-30"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <div class="text-sm">No traffic data yet — requests will appear once your Caddy container is serving traffic</div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ API KEYS TAB (Phase 1) ══════════════ -->
+    <div x-show="activeTab === 'apikeys'" class="p-8 fade-in space-y-6">
+
+      <div class="flex justify-end">
+        <button @click="showNewApiKey=true" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New API Key
+        </button>
+      </div>
+
+      <!-- Newly created key banner -->
+      <template x-if="createdApiKey">
+        <div class="glass rounded-2xl p-5 border border-emerald-500/30" style="background:rgba(16,185,129,.05)">
+          <div class="flex items-start gap-3">
+            <span class="pulse-dot green mt-1"></span>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-600 text-emerald-400 mb-1">API Key Created — copy it now</div>
+              <div class="text-xs text-slate-400 mb-3">This key will not be shown again. Store it somewhere safe.</div>
+              <div class="flex items-center gap-3">
+                <code class="flex-1 font-mono text-xs text-aether-300 bg-surface-800 rounded-lg px-4 py-2 border border-white/10 overflow-x-auto whitespace-nowrap" x-text="createdApiKey"></code>
+                <button @click="copyText(createdApiKey)" class="flex-shrink-0 px-3 py-2 rounded-lg text-xs text-white flex items-center gap-1.5" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  Copy
+                </button>
+                <button @click="createdApiKey=null" class="text-slate-500 hover:text-white transition">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- MCP tip -->
+      <div class="glass rounded-2xl p-5 border border-aether-500/15" style="background:rgba(58,98,245,.04)">
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(58,98,245,.15)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#608cff" stroke-width="2" stroke-linecap="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          </div>
+          <div>
+            <div class="text-sm font-600 text-white mb-1">MCP Server — port 7950</div>
+            <div class="text-xs text-slate-400 mb-3">API keys authenticate the MCP server's write tools. Add an API key to your Claude Desktop / Cursor config under <code class="font-mono text-aether-400">X-API-Key</code> header or pass it as <code class="font-mono text-aether-400">api_key</code> query param.</div>
+            <div class="flex items-center gap-3">
+              <button @click="testMcpConnection()"
+                      class="text-xs px-3 py-1.5 rounded-lg border transition flex items-center gap-1.5"
+                      :class="mcpStatus==='ok' ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : mcpStatus==='fail' ? 'text-red-400 border-red-500/40 bg-red-500/10' : 'text-slate-400 border-white/10 hover:text-white'">
+                <span class="pulse-dot" :class="mcpStatus==='ok' ? 'green' : mcpStatus==='fail' ? 'red' : 'gray'"></span>
+                <span x-text="mcpStatus==='ok' ? 'Connected' : mcpStatus==='fail' ? 'Unreachable' : 'Test Connection'"></span>
+              </button>
+              <span x-show="mcpStatus" class="text-xs text-slate-600" x-text="mcpStatus==='ok' ? 'SSE endpoint reachable' : 'Check that the MCP container is running'"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Keys table -->
+      <div class="glass rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-white/5">
+          <div class="text-sm font-600 text-white">Active Keys</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Prefix</th>
+                <th>Created</th>
+                <th>Expires</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="k in apiKeys" :key="k.prefix">
+                <tr>
+                  <td><span class="text-sm text-white font-500" x-text="k.name || '—'"></span></td>
+                  <td><code class="font-mono text-xs text-aether-400" x-text="k.prefix + '…'"></code></td>
+                  <td><span class="text-xs text-slate-500" x-text="relTime(k.created_at)"></span></td>
+                  <td>
+                    <span class="text-xs font-mono" :class="k.expires_at && new Date(k.expires_at) < new Date(Date.now() + 7*86400000) ? 'text-yellow-400' : 'text-slate-400'"
+                          x-text="k.expires_at ? new Date(k.expires_at).toLocaleDateString() : 'Never'"></span>
+                  </td>
+                  <td>
+                    <button @click="revokeApiKey(k.prefix)" class="text-xs text-red-500/60 hover:text-red-400 transition">Revoke</button>
+                  </td>
+                </tr>
+              </template>
+              <template x-if="apiKeys.length === 0">
+                <tr>
+                  <td colspan="5" class="text-center py-12 text-slate-600 text-sm">No API keys yet</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- New key modal -->
+      <template x-if="showNewApiKey">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-8" style="background:rgba(0,0,0,.75);backdrop-filter:blur(8px)">
+          <div class="glass glow-border rounded-2xl w-full max-w-sm">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/5">
+              <div class="text-sm font-600 text-white">Create API Key</div>
+              <button @click="showNewApiKey=false" class="text-slate-500 hover:text-white">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">Key Name</label>
+                <input x-model="newApiKey.name" placeholder="e.g. claude-desktop" @keydown.enter="createApiKey()"
+                       class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1.5">Expires in (days)</label>
+                <input x-model.number="newApiKey.expires_in_days" type="number" min="1" max="365"
+                       class="w-full text-sm rounded-lg px-3 py-2.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                <div class="text-xs text-slate-600 mt-1">Set 0 to create a non-expiring key</div>
+              </div>
+              <div class="flex gap-3 pt-2">
+                <button @click="createApiKey()" class="flex-1 py-2.5 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Generate Key</button>
+                <button @click="showNewApiKey=false" class="px-5 py-2.5 rounded-xl text-sm text-slate-400 hover:text-white border border-white/10 transition">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- ══════════════ DAG BUILDER MODAL (Phase 8e) ══════════════ -->
+    <template x-if="showDagBuilder">
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-6" style="background:rgba(0,0,0,.8);backdrop-filter:blur(8px)">
+        <div class="glass glow-border rounded-2xl w-full flex flex-col" style="max-width:900px;max-height:90vh">
+
+          <!-- Header -->
+          <div class="flex items-center justify-between px-6 py-4 border-b border-white/5 flex-shrink-0">
+            <div>
+              <div class="text-sm font-600 text-white">DAG Task Builder</div>
+              <div class="text-xs text-slate-500 mt-0.5">Add task nodes, connect dependencies, then submit</div>
+            </div>
+            <div class="flex items-center gap-3">
+              <button @click="submitDag()" class="px-4 py-2 rounded-xl text-sm font-500 text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Submit DAG</button>
+              <button @click="showDagBuilder=false" class="text-slate-500 hover:text-white transition">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-1 overflow-hidden">
+
+            <!-- Left: node list + add form -->
+            <div class="w-72 flex-shrink-0 border-r border-white/5 flex flex-col overflow-hidden">
+              <div class="p-4 border-b border-white/5 space-y-3">
+                <div class="text-xs font-600 text-slate-400 uppercase tracking-wider">Add Node</div>
+                <input x-model="dagNewNode.name" placeholder="Task name (unique)" class="w-full text-xs rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                <textarea x-model="dagNewNode.cmd" placeholder="Command" rows="2" class="w-full text-xs rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono resize-none"></textarea>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-xs text-slate-600 block mb-1">Priority</label>
+                    <input type="number" min="1" max="10" x-model.number="dagNewNode.priority" class="w-full text-xs rounded-lg px-2 py-1.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+                  </div>
+                  <div>
+                    <label class="text-xs text-slate-600 block mb-1">Affinity</label>
+                    <select x-model="dagNewNode.affinity" class="w-full text-xs rounded-lg px-2 py-1.5 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500">
+                      <option value="">None</option><option value="gpu">GPU</option><option value="high-ram">High-RAM</option>
+                    </select>
+                  </div>
+                </div>
+                <button @click="dagAddNode()" class="w-full py-1.5 rounded-lg text-xs text-white" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Add Node</button>
+              </div>
+              <!-- Node list -->
+              <div class="flex-1 overflow-y-auto p-3 space-y-2">
+                <template x-for="(node, idx) in dagNodes" :key="node.name">
+                  <div class="glass rounded-xl p-3 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-600 text-aether-400 font-mono" x-text="node.name"></span>
+                      <button @click="dagNodes.splice(idx,1)" class="text-xs text-red-500/50 hover:text-red-400 transition">✕</button>
+                    </div>
+                    <div class="text-xs font-mono text-slate-500 truncate" x-text="node.cmd"></div>
+                    <div class="flex items-center gap-2 text-xs text-slate-600">
+                      <span x-text="'prio '+node.priority"></span>
+                      <span x-show="node.affinity" x-text="node.affinity"></span>
+                    </div>
+                    <!-- Dependency selector -->
+                    <div>
+                      <label class="text-xs text-slate-600 block mb-1">Depends on</label>
+                      <select @change="dagToggleDep(node.name, $event.target.value); $event.target.value=''"
+                              class="w-full text-xs rounded px-2 py-1 border border-white/10 bg-surface-800 text-slate-400 outline-none">
+                        <option value="">+ add dependency</option>
+                        <template x-for="n2 in dagNodes.filter(n=>n.name!==node.name && !node.deps.includes(n.name))" :key="n2.name">
+                          <option :value="n2.name" x-text="n2.name"></option>
+                        </template>
+                      </select>
+                      <div class="flex flex-wrap gap-1 mt-1">
+                        <template x-for="dep in node.deps" :key="dep">
+                          <span class="text-xs px-1.5 py-0.5 rounded font-mono text-aether-400 flex items-center gap-1" style="background:rgba(58,98,245,.12)">
+                            <span x-text="dep"></span>
+                            <button @click="dagRemoveDep(node.name, dep)" class="text-slate-500 hover:text-red-400 ml-0.5">✕</button>
+                          </span>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <div x-show="dagNodes.length===0" class="text-xs text-slate-600 text-center py-8">Add nodes on the left to build your DAG</div>
+              </div>
+            </div>
+
+            <!-- Right: SVG visualiser -->
+            <div class="flex-1 overflow-hidden relative" id="dagCanvas">
+              <svg class="absolute inset-0 w-full h-full" id="dagSvg" style="pointer-events:none">
+                <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="rgba(58,98,245,.6)"/></marker></defs>
+                <template x-for="edge in dagEdges" :key="edge.key">
+                  <line :x1="edge.x1" :y1="edge.y1" :x2="edge.x2" :y2="edge.y2"
+                        stroke="rgba(58,98,245,.5)" stroke-width="1.5" marker-end="url(#arrow)"/>
+                </template>
+              </svg>
+              <template x-for="(node, idx) in dagNodes" :key="node.name">
+                <div class="absolute glass rounded-xl px-4 py-3 cursor-move select-none text-center"
+                     :style="'left:'+dagNodePos(idx, dagNodes.length).x+'px;top:'+dagNodePos(idx, dagNodes.length).y+'px;min-width:120px;border-color:rgba(58,98,245,.3)'"
+                     :id="'dagNode_'+node.name">
+                  <div class="text-xs font-600 text-aether-400 font-mono" x-text="node.name"></div>
+                  <div class="text-xs text-slate-600 truncate max-w-28 mt-0.5" x-text="node.cmd"></div>
+                </div>
+              </template>
+              <div x-show="dagNodes.length===0" class="absolute inset-0 flex items-center justify-center text-slate-700 text-sm">DAG visualisation appears here</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ══════════════ DOMAINS TAB ══════════════ -->
+    <div x-show="activeTab === 'domains'" class="p-8 fade-in space-y-6">
+      <div class="glass rounded-2xl p-6 space-y-3">
+        <div class="text-sm font-600 text-white">Register Base Domain</div>
+        <div class="flex gap-3">
+          <input x-model="newDomain.domain" placeholder="shopfront.io" @keydown.enter="createDomain()" class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500 font-mono" />
+          <input x-model="newDomain.notes" placeholder="Notes (optional)" class="flex-1 text-sm rounded-lg px-3 py-2 border border-white/10 bg-surface-800 text-slate-300 outline-none focus:border-aether-500" />
+          <button @click="createDomain()" class="px-5 py-2 rounded-xl text-sm font-500 text-white flex-shrink-0" style="background:linear-gradient(135deg,#3a62f5,#1b30d6)">Add</button>
+        </div>
+        <p class="text-xs text-slate-600">Register a domain here, then configure DNS records shown below at your provider. Caddy handles TLS automatically.</p>
+      </div>
+      <template x-if="domains.length===0"><div class="flex flex-col items-center py-16 text-slate-600"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" class="opacity-30 mb-3"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="text-sm mb-2">No domains registered</span><button @click="activeTab='deployments'" class="text-xs text-aether-400 hover:text-aether-300 mt-1">Deploy a site to register a domain →</button></div></template>
+      <div class="space-y-5">
+        <template x-for="d in domains" :key="d.domain">
+          <div class="glass rounded-2xl p-6 space-y-5">
+            <div class="flex items-start justify-between">
+              <div><div class="text-lg font-700 text-white font-mono" x-text="d.domain"></div><div class="text-xs text-slate-500 mt-1" x-text="d.notes||'—'"></div><div class="text-xs text-slate-600 mt-0.5" x-text="'Registered '+relTime(d.created_at)"></div></div>
+              <button @click="deleteDomain(d.domain)" class="p-2 rounded-lg hover:bg-red-500/10 text-red-500/50 hover:text-red-400 transition"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+            </div>
+            <div>
+              <div class="text-xs font-600 text-slate-500 uppercase tracking-wider mb-3">DNS Records — configure at your provider</div>
+              <div class="glass rounded-xl overflow-hidden"><table class="data-table"><thead><tr><th>Type</th><th>Host / Name</th><th>Value / Points to</th><th>TTL</th></tr></thead><tbody>
+                <tr><td><span class="badge badge-created">A</span></td><td><span class="font-mono text-slate-300">@</span> <span class="text-xs text-slate-600">(apex)</span></td><td><div class="flex items-center gap-2"><span class="font-mono text-aether-400 text-xs" x-text="d.server_host||'YOUR_SERVER_IP'"></span><button @click="copyText(d.server_host||'YOUR_SERVER_IP')" class="text-slate-600 hover:text-slate-300 transition" title="Copy"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td><td><span class="font-mono text-xs text-slate-500">3600</span></td></tr>
+                <tr><td><span class="badge badge-created">A</span></td><td><span class="font-mono text-slate-300">*</span> <span class="text-xs text-slate-600">(wildcard)</span></td><td><div class="flex items-center gap-2"><span class="font-mono text-aether-400 text-xs" x-text="d.server_host||'YOUR_SERVER_IP'"></span><button @click="copyText(d.server_host||'YOUR_SERVER_IP')" class="text-slate-600 hover:text-slate-300 transition" title="Copy"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div></td><td><span class="font-mono text-xs text-slate-500">3600</span></td></tr>
+              </tbody></table></div>
+            </div>
+            <div class="rounded-xl p-4 text-xs text-slate-500 space-y-2" style="background:rgba(58,98,245,.05);border:1px solid rgba(58,98,245,.15)">
+              <div class="font-600 text-slate-400 mb-1">Provider setup guide</div>
+              <div><span class="text-slate-300 font-500">Cloudflare:</span> DNS &rarr; Add Record &rarr; Type A. Set both @ and * records. Use grey cloud (DNS only) — not orange — so Caddy can provision TLS.</div>
+              <div><span class="text-slate-300 font-500">Namecheap:</span> Domain List &rarr; Manage &rarr; Advanced DNS &rarr; Add New Record &rarr; A Record.</div>
+              <div><span class="text-slate-300 font-500">GoDaddy / others:</span> DNS Management &rarr; Add &rarr; Type A, enter @ and * separately pointing to your server IP.</div>
+              <div class="text-slate-600 pt-1">Once DNS propagates (up to 48h), Caddy will auto-issue a Let's Encrypt TLS certificate on first HTTPS request.</div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function dashboard() {
+  return {
+    // ── State ──────────────────────────────────────────────────────────
+    activeTab: 'overview',
+    loading: false,
+    systemOnline: true,
+    lastUpdated: '',
+    pollInterval: 15,   // seconds
+    countdown: 15,
+    _pollerTimer: null,
+    _countdownTimer: null,
+
+    overview:  {},
+    machines:  [],
+    agents:    [],
+    tasks:     [],
+    sites:     [],
+    projects:  [],
+    domains:   [],
+
+    agentFilter: '',
+    taskFilter:  '',
+
+    showCreateProject: false,
+    showAddSubdomain: null,
+    newProject: { id:'', name:'', base_domain:'', description:'' },
+    newSubdomain: { subdomain:'', image:'', internal_port:8080, env_vars:'', environment:'production', notes:'' },
+    newDomain: { domain:'', notes:'' },
+
+    // Auth
+    showLogin: false,
+    loginForm: { username:'', password:'' },
+    loginError: '',
+    currentUser: null,
+
+    // Health & history
+    subdomainHealth: {},
+    showHistory: null,   // slot key of open history drawer
+    historyData: [],
+
+    toast: { visible: false, msg: '', error: false },
+    _toastTimer: null,
+
+    activeLogs: null,
+    activeLogsId: '',
+
+    // Health & Traffic (Phase 2 & 5)
+    healthData: {},
+    trafficData: {},
+    get healthUnhealthy() { return Object.values(this.healthData).filter(h => h.up === false).length; },
+    get serviceStatus() {
+      const errs = (this.overview.errors || []).join(' ').toLowerCase();
+      return [
+        { name: 'Gateway',  port: ':8000', ok: !errs.includes('gateway') },
+        { name: 'Registry', port: ':7700', ok: !errs.includes('registry') },
+        { name: 'Scheduler',port: ':7600', ok: !errs.includes('scheduler') },
+        { name: 'Hosting',  port: ':7500', ok: !errs.includes('hosting') },
+        { name: 'NodeAgent',port: ':7800', ok: !!this.overview.node_health },
+        { name: 'MCP',      port: ':7950', ok: this.mcpStatus === 'ok' },
+      ];
+    },
+    get paletteItems() {
+      const tabs = [
+        { id:'overview', label:'Overview' }, { id:'nodes', label:'Nodes' }, { id:'agents', label:'Agents' },
+        { id:'tasks', label:'Tasks' }, { id:'deployments', label:'Deployments' }, { id:'projects', label:'Projects' },
+        { id:'health', label:'Health Monitor' }, { id:'traffic', label:'Traffic Analytics' },
+        { id:'domains', label:'Domains' }, { id:'apikeys', label:'API Keys' },
+      ];
+      const q = this.paletteQuery.toLowerCase();
+      return q ? tabs.filter(t => t.label.toLowerCase().includes(q) || t.id.includes(q)) : tabs;
+    },
+    get uptimePct() {
+      const total = Object.keys(this.healthData).length;
+      if (!total) return 100;
+      return Math.round(Object.values(this.healthData).filter(h => h.up).length / total * 100);
+    },
+    get reqPerMin() {
+      const total = Object.values(this.trafficData).reduce((a, t) => a + (t.requests_24h || 0), 0);
+      return (total / 1440).toFixed(1);
+    },
+
+    // Version history drawer (Phase 4)
+    showHistory: null,
+    historyData: [],
+
+    // Phase 12 polish
+    mcpStatus: null,
+    showPalette: false,
+    paletteQuery: '',
+
+    // Charts (Phase 11)
+    healthChartDomain: null,
+    trafficChartDomain: null,
+    _healthChartInst: null,
+    _trafficChartInst: null,
+
+    // Agent Console Shell (Phase 9b)
+    shellInput: '',
+    shellOutput: '',
+    shellHistory: [],
+    shellHistoryIdx: -1,
+
+    // Agent Console Browser (Phase 9c)
+    browserUrl: '',
+    browserScreenshotData: null,
+    browserContent: null,
+    browserActionTab: 'click',
+    browserActionSelector: '',
+    browserActionValue: '',
+    browserActionResult: '',
+
+    // Agent Console Vault (Phase 9d)
+    vaultKeys: [],
+    newVaultKey: '',
+    newVaultValue: '',
+
+    // Agent Console Files (Phase 9e)
+    fileList: [],
+    filePath: '/workspace',
+    activeFile: null,
+    fileContent: '',
+
+    // Machines (Phase 10c)
+    activeMachine: null,
+    machineCapacity: null,
+
+    // Deployments (Phase 10e)
+    redeploySite: null,
+    redeployImage: '',
+
+    // Agents (Phase 10a/10b/10d)
+    showCreateAgent: false,
+    newAgent: { machine_id:'', metadata:'' },
+    agentLoad: {},
+    expandedAgent: null,
+    editingAgentMeta: null,
+    editingAgentMetaVal: '',
+    activeAgentConsole: null,
+    agentConsoleTab: 'shell',
+
+    // Tasks (Phase 8)
+    activeTask: null,
+    showSubmitTask: false,
+    showQueueSnapshot: false,
+    queueSnapshot: [],
+    newTask: { cmd:'', priority:5, affinity:'', agent_id:'', timeout:null },
+
+    // DAG builder (Phase 8e)
+    showDagBuilder: false,
+    dagNodes: [],
+    dagNewNode: { name:'', cmd:'', priority:5, affinity:'' },
+
+    // Settings (Phase 7)
+    showSettings: false,
+    pwForm: { current:'', new_password:'', confirm:'' },
+    settingsMsg: '',
+    settingsMsgError: false,
+
+    // API Keys (Phase 1)
+    apiKeys: [],
+    showNewApiKey: false,
+    newApiKey: { name:'', expires_in_days: 30 },
+    createdApiKey: null,
+
+    // Chart
+    resourceChart: null,
+    cpuHistory:  [],
+    ramHistory:  [],
+    diskHistory: [],
+    chartLabels: [],
+
+    // ── Nav items ──────────────────────────────────────────────────────
+    get navItems() {
+      return [
+        { id: 'overview',    label: 'Overview',    count: null },
+        { id: 'nodes',       label: 'Nodes',       count: this.machines.length || null },
+        { id: 'agents',      label: 'Agents',      count: this.agents.length || null },
+        { id: 'tasks',       label: 'Tasks',       count: this.tasks.length || null },
+        { id: 'deployments', label: 'Deployments', count: this.sites.length || null },
+        { id: 'projects',    label: 'Projects',    count: this.projects.length || null },
+        { id: 'health',      label: 'Health',      count: this.healthUnhealthy > 0 ? this.healthUnhealthy : null },
+        { id: 'traffic',     label: 'Traffic',     count: null },
+        { id: 'domains',     label: 'Domains',     count: this.domains.length || null },
+        { id: 'apikeys',     label: 'API Keys',    count: this.apiKeys.length || null },
+      ];
+    },
+    navIcon(id) {
+      const s = 'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+      const icons = {
+        overview:    `<svg ${s}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+        nodes:       `<svg ${s}><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>`,
+        agents:      `<svg ${s}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+        tasks:       `<svg ${s}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        deployments: `<svg ${s}><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+        projects:    `<svg ${s}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+        health:      `<svg ${s}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+        traffic:     `<svg ${s}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+        domains:     `<svg ${s}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+        apikeys:     `<svg ${s}><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>`,
+      };
+      return icons[id] || '';
+    },
+
+    get currentPageTitle() {
+      const map = { overview:'System Overview', nodes:'Connected Nodes', agents:'Agent Environments', tasks:'Task Queue', deployments:'Active Deployments', projects:'Projects', health:'Health Monitor', traffic:'Traffic Analytics', domains:'Domain Management', apikeys:'API Keys' };
+      return map[this.activeTab] || '';
+    },
+    get currentPageSubtitle() {
+      const map = {
+        overview:    'Live summary of all Aether V-Env services',
+        nodes:       'Physical machines registered in the registry',
+        agents:      'Running, stopped and created agent containers',
+        tasks:       'Scheduled, running and completed task pipeline',
+        deployments: 'Web services deployed via the Hosting Manager',
+        projects:    'Group deployments under projects with shared base domains',
+        health:      'HTTP status, latency and SSL expiry for all subdomains — polled every 60s',
+        traffic:     'Rolling 24-hour request counts and error rates from Caddy access logs',
+        domains:     'Register base domains and get DNS configuration instructions',
+        apikeys:     'Manage API keys for programmatic access and MCP tools',
+      };
+      return map[this.activeTab] || '';
+    },
+
+    // ── Init ───────────────────────────────────────────────────────────
+    async init() {
+      const token = localStorage.getItem('aether_token');
+      if (token) {
+        try {
+          const r = await fetch('/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
+          if (r.ok) {
+            this.currentUser = await r.json();
+            this.showLogin = false;
+            await this.refreshAll();
+            this.$nextTick(() => this.initChart());
+            this.startPoller();
+            return;
+          }
+        } catch {}
+      }
+      this.showLogin = true;
+    },
+
+    // ── Auth helpers ──────────────────────────────────────────────────
+    async _apiFetch(url, opts = {}) {
+      const token = localStorage.getItem('aether_token');
+      opts.headers = { ...(opts.headers || {}), ...(token ? { 'Authorization': 'Bearer ' + token } : {}) };
+      const r = await fetch(url, opts);
+      if (r.status === 401) { this.logout(); return null; }
+      return r;
+    },
+
+    async login() {
+      this.loginError = '';
+      try {
+        const r = await fetch('/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.loginForm)
+        });
+        if (!r.ok) { this.loginError = 'Invalid username or password'; return; }
+        const d = await r.json();
+        localStorage.setItem('aether_token', d.access_token);
+        this.currentUser = { sub: d.username, role: d.role };
+        this.showLogin = false;
+        await this.refreshAll();
+        this.$nextTick(() => this.initChart());
+        this.startPoller();
+      } catch(e) { this.loginError = 'Login failed: ' + e.message; }
+    },
+
+    logout() {
+      localStorage.removeItem('aether_token');
+      this.currentUser = null;
+      this.showLogin = true;
+    },
+
+    async loadSubdomainHealth() {
+      const r = await this._apiFetch('/api/health/subdomains');
+      if (r && r.ok) { const d = await r.json(); this.subdomainHealth = d.health || {}; }
+    },
+
+    healthFor(domain) {
+      const h = this.subdomainHealth[domain];
+      if (!h) return null;
+      return h;
+    },
+
+    healthDot(domain) {
+      const h = this.healthFor(domain);
+      if (!h) return 'gray';
+      if (h.up === true) return h.latency_ms > 800 ? 'yellow' : 'green';
+      return 'red';
+    },
+
+    // ── Chart ──────────────────────────────────────────────────────────
+    initChart() {
+      const ctx = document.getElementById('resourceChart');
+      if (!ctx) return;
+      this.resourceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: this.chartLabels,
+          datasets: [
+            { label: 'CPU %',  data: this.cpuHistory,  borderColor: '#3a62f5', backgroundColor: 'rgba(58,98,245,.08)', tension: .4, pointRadius: 0, borderWidth: 1.5, fill: true },
+            { label: 'RAM %',  data: this.ramHistory,  borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.06)', tension: .4, pointRadius: 0, borderWidth: 1.5, fill: true },
+            { label: 'Disk %', data: this.diskHistory, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,.05)', tension: .4, pointRadius: 0, borderWidth: 1.5, fill: true },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, resizeDelay: 0,
+          animation: { duration: 400 },
+          plugins: { legend: { labels: { color: '#64748b', font: { size: 11, family: 'Inter' }, boxWidth: 12, padding: 16 } } },
+          scales: {
+            x: { ticks: { color: '#334155', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } },
+            y: { min: 0, max: 100, ticks: { color: '#334155', font: { size: 9 }, callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,.04)' } }
+          }
+        }
+      });
+    },
+
+    pushChartData(health) {
+      if (!health) return;
+      const label = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      this.chartLabels.push(label);
+      this.cpuHistory.push(+(health.cpu_percent ?? 0).toFixed(1));
+      this.ramHistory.push(+(health.ram_percent ?? 0).toFixed(1));
+      this.diskHistory.push(+(health.disk_percent ?? 0).toFixed(1));
+      if (this.chartLabels.length > 20) {
+        this.chartLabels.shift(); this.cpuHistory.shift(); this.ramHistory.shift(); this.diskHistory.shift();
+      }
+      if (this.resourceChart) {
+        this.resourceChart.data.labels   = this.chartLabels;
+        this.resourceChart.data.datasets[0].data = this.cpuHistory;
+        this.resourceChart.data.datasets[1].data = this.ramHistory;
+        this.resourceChart.data.datasets[2].data = this.diskHistory;
+        this.resourceChart.update('none');
+      }
+    },
+
+    // ── Poller ─────────────────────────────────────────────────────────
+    startPoller() {
+      this._pollerTimer = setInterval(() => this.refreshAll(), this.pollInterval * 1000);
+      this.startCountdown();
+    },
+    startCountdown() {
+      this.countdown = this.pollInterval;
+      if (this._countdownTimer) clearInterval(this._countdownTimer);
+      this._countdownTimer = setInterval(() => {
+        this.countdown = Math.max(0, this.countdown - 1);
+        // update clock in header
+        const el = document.querySelector('[x-text="new Date().toLocaleTimeString()"]');
+        if (el) el.textContent = new Date().toLocaleTimeString();
+      }, 1000);
+    },
+    restartPoller() {
+      if (this._pollerTimer) clearInterval(this._pollerTimer);
+      this.startPoller();
+    },
+
+    // ── Data fetching ──────────────────────────────────────────────────
+    async refreshAll() {
+      this.loading = true;
+      await Promise.allSettled([
+        this.fetchOverview(),
+        this.fetchMachines(),
+        this.fetchAgents(),
+        this.fetchTasks(),
+        this.fetchSites(),
+        this.fetchProjects(),
+        this.fetchDomains(),
+        this.loadSubdomainHealth(),
+        this.fetchHealth(),
+        this.fetchTraffic(),
+        this.fetchApiKeys(),
+      ]);
+      if (this.agents.length) this.fetchAgentLoads();
+      this.loading = false;
+      this.lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      this.startCountdown();
+    },
+
+    async fetchOverview() {
+      try {
+        const r = await this._apiFetch('/api/overview');
+        if (!r || !r.ok) throw new Error(r ? r.statusText : 'null');
+        this.overview = await r.json();
+        this.systemOnline = (this.overview.errors ?? []).length === 0;
+        this.pushChartData(this.overview.node_health);
+      } catch (e) { this.systemOnline = false; }
+    },
+
+    async fetchMachines() {
+      try {
+        const r = await this._apiFetch('/api/machines');
+        if (!r) return;
+        const d = await r.json();
+        this.machines = d.machines ?? [];
+      } catch {}
+    },
+
+    async fetchAgents() {
+      try {
+        let url = '/api/agents';
+        const params = [];
+        if (this.agentFilter) params.push('status=' + this.agentFilter);
+        if (params.length) url += '?' + params.join('&');
+        const r = await this._apiFetch(url);
+        if (!r) return;
+        const d = await r.json();
+        this.agents = d.agents ?? [];
+      } catch {}
+    },
+
+    async fetchTasks() {
+      try {
+        let url = '/api/tasks';
+        if (this.taskFilter) url += '?status=' + this.taskFilter;
+        const r = await this._apiFetch(url);
+        if (!r) return;
+        const d = await r.json();
+        this.tasks = d.tasks ?? [];
+      } catch {}
+    },
+
+    async fetchSites() {
+      try {
+        const r = await this._apiFetch('/api/sites');
+        if (!r) return;
+        const d = await r.json();
+        this.sites = d.sites ?? [];
+      } catch {}
+    },
+
+    async fetchLogs(siteId) {
+      this.activeLogsId = siteId;
+      this.activeLogs = 'Loading…';
+      try {
+        const r = await this._apiFetch('/api/sites/' + siteId + '/logs?tail=200');
+        if (!r) return;
+        const d = await r.json();
+        this.activeLogs = d.logs || '(no logs)';
+      } catch (e) {
+        this.activeLogs = 'Error fetching logs: ' + e.message;
+      }
+    },
+
+    // ── Helpers ────────────────────────────────────────────────────────
+    statusBadge(status) {
+      const map = {
+        running: 'badge-running', pending: 'badge-pending', completed: 'badge-completed',
+        failed: 'badge-failed', cancelled: 'badge-cancelled', created: 'badge-created',
+        stopped: 'badge-stopped',
+      };
+      return map[status] || 'badge-cancelled';
+    },
+
+    capColor(pct) {
+      if (pct < 50) return '#34d399';
+      if (pct < 75) return '#fbbf24';
+      return '#f87171';
+    },
+
+    prioColor(prio) {
+      if (prio >= 8) return '#f87171';
+      if (prio >= 5) return '#fbbf24';
+      return '#34d399';
+    },
+
+    isRecentlySeen(ts) {
+      if (!ts) return false;
+      return (Date.now() - new Date(ts).getTime()) < 5 * 60 * 1000;
+    },
+
+    relTime(ts) {
+      if (!ts) return '—';
+      const d = (Date.now() - new Date(ts).getTime()) / 1000;
+      if (d < 60)   return Math.round(d) + 's ago';
+      if (d < 3600) return Math.round(d / 60) + 'm ago';
+      if (d < 86400)return Math.round(d / 3600) + 'h ago';
+      return Math.round(d / 86400) + 'd ago';
+    },
+
+    duration(task) {
+      const start = task.started_at ? new Date(task.started_at) : null;
+      const end   = task.completed_at ? new Date(task.completed_at) : (task.status === 'running' ? new Date() : null);
+      if (!start || !end) return '—';
+      const s = Math.round((end - start) / 1000);
+      if (s < 60) return s + 's';
+      return Math.round(s / 60) + 'm ' + (s % 60) + 's';
+    },
+
+    truncate(str, n) {
+      if (!str) return '';
+      return str.length > n ? str.substring(0, n) + '…' : str;
+    },
+
+    showToast(msg, error = false) {
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      this.toast = { visible: true, msg, error };
+      this._toastTimer = setTimeout(() => { this.toast.visible = false; }, 3500);
+    },
+
+    // ── Projects & Domains ─────────────────────────────────────────
+    async fetchProjects() {
+      try { const r = await this._apiFetch('/api/projects'); if (!r) return; const d = await r.json(); this.projects = (d.projects ?? []).map(p => ({...p, _expanded: false})); } catch {}
+    },
+    async fetchDomains() {
+      try { const r = await this._apiFetch('/api/domains'); if (!r) return; const d = await r.json(); this.domains = d.domains ?? []; } catch {}
+    },
+    async loadProjects() { await this.fetchProjects(); },
+    async createProject() {
+      if (!this.newProject.id || !this.newProject.name || !this.newProject.base_domain) { this.showToast('Fill all required fields', true); return; }
+      const r = await this._apiFetch('/api/projects', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(this.newProject) });
+      if (!r || !r.ok) { const e = r ? await r.json() : {}; this.showToast(e.detail||'Error', true); return; }
+      this.showCreateProject = false; this.newProject = {id:'',name:'',base_domain:'',description:''};
+      await this.fetchProjects(); this.showToast('Project created');
+    },
+    async shutdownProject(pid) {
+      if (!confirm('Shut down all containers in this project?')) return;
+      await this._apiFetch('/api/projects/'+pid+'/shutdown', {method:'POST'});
+      await this.fetchProjects(); this.showToast('Project shut down');
+    },
+    async deleteProject(pid) {
+      if (!confirm('Delete project and remove all its containers?')) return;
+      await this._apiFetch('/api/projects/'+pid, {method:'DELETE'});
+      await this.fetchProjects(); this.showToast('Project deleted');
+    },
+    async deploySubdomain(pid) {
+      const sub = this.newSubdomain;
+      if (!sub.subdomain || !sub.image) { this.showToast('Subdomain and image required', true); return; }
+      const env = {}; (sub.env_vars||'').split('\n').forEach(l => { const [k,...v]=l.split('='); if(k.trim()) env[k.trim()]=v.join('=').trim(); });
+      const r = await this._apiFetch('/api/projects/'+pid+'/subdomains', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({subdomain:sub.subdomain, image:sub.image, internal_port:+sub.internal_port, env_vars:env, environment:sub.environment||'production', notes:sub.notes||undefined}) });
+      if (!r || !r.ok) { const e = r ? await r.json() : {}; this.showToast(e.detail||'Deploy error', true); return; }
+      this.showAddSubdomain=null; this.newSubdomain={subdomain:'',image:'',internal_port:8080,env_vars:'',environment:'production'};
+      await this.fetchProjects(); this.showToast('Subdomain deployed');
+    },
+    async removeSubdomain(pid, slot) {
+      if (!confirm('Remove subdomain '+slot+'?')) return;
+      await this._apiFetch('/api/projects/'+pid+'/subdomains/'+encodeURIComponent(slot), {method:'DELETE'});
+      await this.fetchProjects(); this.showToast('Subdomain removed');
+    },
+    async createDomain() {
+      if (!this.newDomain.domain) { this.showToast('Enter a domain', true); return; }
+      const r = await this._apiFetch('/api/domains', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(this.newDomain) });
+      if (!r || !r.ok) { const e = r ? await r.json() : {}; this.showToast(e.detail||'Error', true); return; }
+      this.newDomain={domain:'',notes:''}; await this.fetchDomains(); this.showToast('Domain registered');
+    },
+    async deleteDomain(d) {
+      if (!confirm('Remove domain '+d+'?')) return;
+      const r = await this._apiFetch('/api/domains/'+encodeURIComponent(d), {method:'DELETE'});
+      if (!r || !r.ok) { const e = r ? await r.json() : {}; this.showToast(e.detail||'Error', true); return; }
+      await this.fetchDomains(); this.showToast('Domain removed');
+    },
+    copyText(t) {
+      navigator.clipboard.writeText(t).then(() => this.showToast('Copied!'));
+    },
+
+    // ── Phase 12 polish ───────────────────────────────────────────────
+    async testMcpConnection() {
+      this.mcpStatus = null;
+      try {
+        const ctrl = new AbortController();
+        setTimeout(() => ctrl.abort(), 3000);
+        const r = await fetch('http://localhost:7950/', { signal: ctrl.signal });
+        this.mcpStatus = r.ok || r.status < 500 ? 'ok' : 'fail';
+      } catch { this.mcpStatus = 'fail'; }
+    },
+    openPalette() { this.showPalette = true; this.paletteQuery = ''; this.$nextTick(() => document.getElementById('paletteInput')?.focus()); },
+    paletteSelect(id) { this.activeTab = id; this.showPalette = false; },
+
+    // ── Health history chart (Phase 11a) ──────────────────────────────
+    async toggleHealthChart(domain) {
+      if (this.healthChartDomain === domain) { this.healthChartDomain = null; return; }
+      this.healthChartDomain = domain;
+      await this.$nextTick();
+      try {
+        const r = await this._apiFetch('/api/health/subdomains/' + encodeURIComponent(domain));
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        const history = (d.history || []).slice(-48).reverse();
+        const labels = history.map(h => new Date(h.checked_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+        const latency = history.map(h => h.latency_ms || null);
+        const status = history.map(h => h.up ? 1 : 0);
+        const ctx = document.getElementById('healthChart_' + domain);
+        if (!ctx) return;
+        if (this._healthChartInst) this._healthChartInst.destroy();
+        this._healthChartInst = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Latency ms', data: latency, borderColor: '#3a62f5', backgroundColor: 'rgba(58,98,245,.08)', tension: .4, pointRadius: 2, borderWidth: 1.5, fill: true, yAxisID: 'y' },
+              { label: 'Up (1=yes)', data: status, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.05)', tension: 0, pointRadius: 2, borderWidth: 1, fill: false, yAxisID: 'y2', stepped: true },
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            animation: { duration: 300 },
+            plugins: { legend: { labels: { color: '#64748b', font: { size: 10 }, boxWidth: 10 } } },
+            scales: {
+              x: { ticks: { color: '#334155', font: { size: 9 }, maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,.04)' } },
+              y: { ticks: { color: '#334155', font: { size: 9 }, callback: v => v+'ms' }, grid: { color: 'rgba(255,255,255,.04)' } },
+              y2: { position: 'right', min: 0, max: 1, ticks: { color: '#334155', font: { size: 9 }, callback: v => v ? 'up' : 'dn' }, grid: { display: false } },
+            }
+          }
+        });
+      } catch {}
+    },
+
+    // ── Traffic history chart (Phase 11b) ─────────────────────────────
+    async toggleTrafficChart(domain) {
+      if (this.trafficChartDomain === domain) { this.trafficChartDomain = null; return; }
+      this.trafficChartDomain = domain;
+      await this.$nextTick();
+      try {
+        const r = await this._apiFetch('/api/traffic/' + encodeURIComponent(domain));
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        const history = (d.history || []).slice(-96).reverse();
+        const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+        const reqs = history.map(h => h.requests || 0);
+        const errs = history.map(h => h.errors || 0);
+        const ctx = document.getElementById('trafficChart_' + domain);
+        if (!ctx) return;
+        if (this._trafficChartInst) this._trafficChartInst.destroy();
+        this._trafficChartInst = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Requests', data: reqs, backgroundColor: 'rgba(58,98,245,.5)', borderColor: '#3a62f5', borderWidth: 1 },
+              { label: 'Errors', data: errs, backgroundColor: 'rgba(248,113,113,.5)', borderColor: '#f87171', borderWidth: 1 },
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            animation: { duration: 300 },
+            plugins: { legend: { labels: { color: '#64748b', font: { size: 10 }, boxWidth: 10 } } },
+            scales: {
+              x: { stacked: false, ticks: { color: '#334155', font: { size: 9 }, maxTicksLimit: 8 }, grid: { color: 'rgba(255,255,255,.04)' } },
+              y: { ticks: { color: '#334155', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } },
+            }
+          }
+        });
+      } catch {}
+    },
+
+    // ── Settings / Phase 7 ────────────────────────────────────────────
+    tokenExpiry() {
+      const token = localStorage.getItem('aether_token');
+      if (!token) return '—';
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        if (!payload.exp) return 'No expiry';
+        const d = new Date(payload.exp * 1000);
+        const diff = Math.round((d - Date.now()) / 60000);
+        return d.toLocaleString() + (diff > 0 ? ' (' + diff + 'm remaining)' : ' (expired)');
+      } catch { return '—'; }
+    },
+    async changePassword() {
+      this.settingsMsg = '';
+      if (!this.pwForm.current || !this.pwForm.new_password) {
+        this.settingsMsg = 'All fields are required'; this.settingsMsgError = true; return;
+      }
+      if (this.pwForm.new_password !== this.pwForm.confirm) {
+        this.settingsMsg = 'New passwords do not match'; this.settingsMsgError = true; return;
+      }
+      const r = await this._apiFetch('/auth/change-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password: this.pwForm.current, new_password: this.pwForm.new_password })
+      });
+      if (r && r.ok) {
+        this.settingsMsg = 'Password updated successfully'; this.settingsMsgError = false;
+        this.pwForm = { current:'', new_password:'', confirm:'' };
+      } else {
+        const e = r ? await r.json() : {};
+        this.settingsMsg = e.detail || 'Failed to update password'; this.settingsMsgError = true;
+      }
+    },
+
+    // ── Machines Phase 10c ────────────────────────────────────────────
+    openMachineDetail(m) { this.activeMachine = m; this.machineCapacity = null; this.refreshMachineCapacity(m.id); },
+    async refreshMachineCapacity(id) {
+      try {
+        const r = await this._apiFetch('/api/machines/' + id + '/capacity');
+        if (r && r.ok) this.machineCapacity = await r.json();
+      } catch {}
+    },
+
+    // ── Sites Phase 10e ────────────────────────────────────────────────
+    openRedeploy(site) { this.redeploySite = site; this.redeployImage = site.image || ''; },
+    async redeploySiteSubmit() {
+      if (!this.redeployImage.trim()) { this.showToast('Enter a new image', true); return; }
+      const r = await this._apiFetch('/api/sites/' + this.redeploySite.site_id, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ image: this.redeployImage })
+      });
+      if (r && r.ok) { this.redeploySite = null; await this.fetchSites(); this.showToast('Site redeployed'); }
+      else { const e = r ? await r.json() : {}; this.showToast(e.detail||'Redeploy failed', true); }
+    },
+    async checkSiteSSL(siteId) {
+      const r = await this._apiFetch('/api/sites/' + siteId + '/ssl', { method:'POST' });
+      if (r && r.ok) { const d = await r.json(); this.showToast('SSL: ' + (d.status || JSON.stringify(d))); }
+      else this.showToast('SSL check failed', true);
+    },
+
+    // ── Agents Phase 10 ───────────────────────────────────────────────
+    async createAgent() {
+      const body = {};
+      if (this.newAgent.machine_id) body.machine_id = this.newAgent.machine_id;
+      if (this.newAgent.metadata.trim()) {
+        try { body.metadata = JSON.parse(this.newAgent.metadata); }
+        catch { this.showToast('Invalid JSON metadata', true); return; }
+      }
+      const r = await this._apiFetch('/api/agents', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+      if (r && r.ok) {
+        this.showCreateAgent = false; this.newAgent = { machine_id:'', metadata:'' };
+        await this.fetchAgents(); this.showToast('Agent created');
+      } else { const e = r ? await r.json() : {}; this.showToast(e.detail||'Failed to create agent', true); }
+    },
+    async deleteAgent(id) {
+      if (!confirm('Delete agent ' + id + '? This will remove its container and volumes.')) return;
+      const r = await this._apiFetch('/api/agents/' + id, { method:'DELETE' });
+      if (r && r.ok) { await this.fetchAgents(); this.showToast('Agent deleted'); }
+      else this.showToast('Failed to delete agent', true);
+    },
+    async containerAction(agentId, action) {
+      const r = await this._apiFetch(`/api/node/containers/${agentId}/${action}`, { method:'POST' });
+      if (r && r.ok) { await this.fetchAgents(); this.showToast(`Agent ${action}ed`); }
+      else this.showToast(`Container ${action} failed`, true);
+    },
+    async snapshotAgent(agentId) {
+      const r = await this._apiFetch(`/api/node/containers/${agentId}/snapshot`, { method:'POST' });
+      if (r && r.ok) { this.showToast('Snapshot created'); }
+      else this.showToast('Snapshot failed', true);
+    },
+    startEditMeta(agent) {
+      this.editingAgentMeta = agent.id;
+      this.editingAgentMetaVal = agent.metadata ? JSON.stringify(agent.metadata) : '';
+    },
+    async saveAgentMeta(agentId) {
+      let meta = null;
+      if (this.editingAgentMetaVal.trim()) {
+        try { meta = JSON.parse(this.editingAgentMetaVal); }
+        catch { this.showToast('Invalid JSON', true); return; }
+      }
+      const r = await this._apiFetch(`/api/agents/${agentId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metadata: meta }),
+      });
+      if (r && r.ok) { this.editingAgentMeta = null; await this.fetchAgents(); this.showToast('Metadata saved'); }
+      else this.showToast('Failed to save metadata', true);
+    },
+    async fetchAgentLoads() {
+      for (const a of this.agents) {
+        try {
+          const r = await this._apiFetch('/api/agents/' + a.id + '/load');
+          if (r && r.ok) { const d = await r.json(); this.agentLoad[a.id] = d.active_tasks ?? 0; }
+        } catch {}
+      }
+    },
+    openAgentConsole(agent) {
+      this.activeAgentConsole = agent;
+      this.agentConsoleTab = 'shell';
+      this.shellOutput = '';
+      this.shellInput = '';
+      this.shellHistory = [];
+      this.shellHistoryIdx = -1;
+      this.vaultKeys = [];
+      this.fileList = [];
+      this.filePath = '/workspace';
+      this.browserScreenshotData = null;
+      this.browserContent = null;
+      this.browserActionResult = '';
+      this.activeFile = null;
+      this.fetchVaultKeys(agent.id);
+      this.fetchFileList(agent.id);
+    },
+
+    // ── Shell (Phase 9b) ───────────────────────────────────────────────
+    async runShellCmd() {
+      const cmd = this.shellInput.trim();
+      if (!cmd) return;
+      this.shellHistory.unshift(cmd);
+      if (this.shellHistory.length > 20) this.shellHistory.pop();
+      this.shellHistoryIdx = -1;
+      this.shellOutput += '\n$ ' + cmd + '\n';
+      this.shellInput = '';
+      try {
+        const r = await this._apiFetch(
+          '/api/agents/' + this.activeAgentConsole.id + '/call/exec',
+          { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ cmd }) }
+        );
+        if (r && r.ok) {
+          const d = await r.json();
+          this.shellOutput += (d.output || '') + (d.exit_code !== 0 ? '\n[exit ' + d.exit_code + ']' : '');
+        } else {
+          this.shellOutput += '[error: ' + (r ? r.status : 'no response') + ']';
+        }
+      } catch(e) { this.shellOutput += '[error: ' + e.message + ']'; }
+      this.shellOutput += '\n';
+      this.$nextTick(() => {
+        const el = document.getElementById('shellOutputPane');
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+    shellHistoryUp() {
+      if (this.shellHistoryIdx < this.shellHistory.length - 1) {
+        this.shellHistoryIdx++;
+        this.shellInput = this.shellHistory[this.shellHistoryIdx];
+      }
+    },
+    shellHistoryDown() {
+      if (this.shellHistoryIdx > 0) { this.shellHistoryIdx--; this.shellInput = this.shellHistory[this.shellHistoryIdx]; }
+      else { this.shellHistoryIdx = -1; this.shellInput = ''; }
+    },
+
+    // ── Browser (Phase 9c) ─────────────────────────────────────────────
+    async browserNavigate() {
+      if (!this.browserUrl) return;
+      const r = await this._apiFetch(
+        '/api/agents/' + this.activeAgentConsole.id + '/call/browser/navigate',
+        { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ url: this.browserUrl }) }
+      );
+      if (r && r.ok) { this.showToast('Navigated to ' + this.browserUrl); }
+      else this.showToast('Navigation failed', true);
+    },
+    async browserScreenshot() {
+      const r = await this._apiFetch('/api/agents/' + this.activeAgentConsole.id + '/call/browser/screenshot');
+      if (r && r.ok) { const d = await r.json(); this.browserScreenshotData = d.screenshot || d.data || d; }
+      else this.showToast('Screenshot failed', true);
+    },
+    async browserGetContent() {
+      const r = await this._apiFetch('/api/agents/' + this.activeAgentConsole.id + '/call/browser/content');
+      if (r && r.ok) { const d = await r.json(); this.browserContent = d.content || d.html || JSON.stringify(d); }
+      else this.showToast('Failed to get content', true);
+    },
+    async doBrowserAction(type) {
+      const body = { action: type };
+      if (type === 'click') body.selector = this.browserActionSelector;
+      if (type === 'type') { body.selector = this.browserActionSelector; body.text = this.browserActionValue; }
+      if (type === 'evaluate') body.script = this.browserActionValue;
+      const r = await this._apiFetch(
+        '/api/agents/' + this.activeAgentConsole.id + '/call/browser/action',
+        { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }
+      );
+      if (r && r.ok) {
+        const d = await r.json();
+        this.browserActionResult = d.result !== undefined ? String(d.result) : 'OK';
+      } else this.showToast('Action failed', true);
+    },
+
+    // ── Vault (Phase 9d) ───────────────────────────────────────────────
+    async fetchVaultKeys(agentId) {
+      try {
+        const r = await this._apiFetch('/api/agents/' + agentId + '/call/vault/keys');
+        if (r && r.ok) { const d = await r.json(); this.vaultKeys = d.keys || []; }
+      } catch {}
+    },
+    async storeVaultKey() {
+      if (!this.newVaultKey || !this.newVaultValue) { this.showToast('Key and value required', true); return; }
+      const r = await this._apiFetch(
+        '/api/agents/' + this.activeAgentConsole.id + '/call/vault/store',
+        { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ key: this.newVaultKey, value: this.newVaultValue }) }
+      );
+      if (r && r.ok) {
+        this.newVaultKey = ''; this.newVaultValue = '';
+        await this.fetchVaultKeys(this.activeAgentConsole.id);
+        this.showToast('Credential stored');
+      } else this.showToast('Failed to store credential', true);
+    },
+    async copyVaultValue(key) {
+      const r = await this._apiFetch('/api/agents/' + this.activeAgentConsole.id + '/call/vault/get/' + encodeURIComponent(key));
+      if (r && r.ok) {
+        const d = await r.json();
+        navigator.clipboard.writeText(d.value || '').then(() => this.showToast('Value copied to clipboard'));
+      } else this.showToast('Failed to retrieve value', true);
+    },
+    async deleteVaultKey(key) {
+      if (!confirm('Delete credential "' + key + '"?')) return;
+      const r = await this._apiFetch(
+        '/api/agents/' + this.activeAgentConsole.id + '/call/vault/delete/' + encodeURIComponent(key),
+        { method:'DELETE' }
+      );
+      if (r && r.ok) { await this.fetchVaultKeys(this.activeAgentConsole.id); this.showToast('Credential deleted'); }
+      else this.showToast('Delete failed', true);
+    },
+
+    // ── Files (Phase 9e) ───────────────────────────────────────────────
+    async fetchFileList(agentId) {
+      try {
+        const r = await this._apiFetch('/api/agents/' + agentId + '/call/files/list?path=' + encodeURIComponent(this.filePath));
+        if (r && r.ok) { const d = await r.json(); this.fileList = d.files || []; }
+      } catch {}
+    },
+    async openFile(path) {
+      const r = await this._apiFetch('/api/agents/' + this.activeAgentConsole.id + '/call/files/read?path=' + encodeURIComponent(path));
+      if (r && r.ok) {
+        const d = await r.json();
+        this.activeFile = path;
+        this.fileContent = d.content || '';
+      } else this.showToast('Failed to read file', true);
+    },
+    async saveFile() {
+      const r = await this._apiFetch(
+        '/api/agents/' + this.activeAgentConsole.id + '/call/files/write',
+        { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ path: this.activeFile, content: this.fileContent }) }
+      );
+      if (r && r.ok) this.showToast('File saved');
+      else this.showToast('Save failed', true);
+    },
+
+    // ── Tasks Phase 8 ─────────────────────────────────────────────────
+    async openTaskDetail(id) {
+      this.activeTask = this.tasks.find(t => t.id === id) || { id };
+      try {
+        const r = await this._apiFetch('/api/tasks/' + id);
+        if (r && r.ok) this.activeTask = await r.json();
+      } catch {}
+    },
+    async cancelTask(id) {
+      if (!confirm('Cancel task ' + id.substring(0,8) + '?')) return;
+      const r = await this._apiFetch('/api/tasks/' + id, { method:'DELETE' });
+      if (r && r.ok) { await this.fetchTasks(); this.showToast('Task cancelled'); }
+      else this.showToast('Failed to cancel task', true);
+    },
+    async submitTask() {
+      if (!this.newTask.cmd.trim()) { this.showToast('Command is required', true); return; }
+      const body = { cmd: this.newTask.cmd, priority: this.newTask.priority };
+      if (this.newTask.affinity) body.affinity = this.newTask.affinity;
+      if (this.newTask.agent_id) body.agent_id = this.newTask.agent_id;
+      if (this.newTask.timeout) body.timeout = this.newTask.timeout;
+      const r = await this._apiFetch('/api/tasks', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+      if (r && r.ok) {
+        this.showSubmitTask = false;
+        this.newTask = { cmd:'', priority:5, affinity:'', agent_id:'', timeout:null };
+        await this.fetchTasks(); this.showToast('Task submitted');
+      } else { const e = r ? await r.json() : {}; this.showToast(e.detail||'Submit failed', true); }
+    },
+    async fetchQueueSnapshot() {
+      try {
+        const r = await this._apiFetch('/api/tasks/queue');
+        if (r && r.ok) { const d = await r.json(); this.queueSnapshot = d.queue || []; }
+      } catch {}
+    },
+
+    // ── DAG builder (Phase 8e) ─────────────────────────────────────────
+    dagAddNode() {
+      if (!this.dagNewNode.name.trim() || !this.dagNewNode.cmd.trim()) { this.showToast('Name and command required', true); return; }
+      if (this.dagNodes.find(n => n.name === this.dagNewNode.name)) { this.showToast('Node name must be unique', true); return; }
+      this.dagNodes.push({ ...this.dagNewNode, deps: [] });
+      this.dagNewNode = { name:'', cmd:'', priority:5, affinity:'' };
+    },
+    dagToggleDep(nodeName, depName) {
+      if (!depName) return;
+      const node = this.dagNodes.find(n => n.name === nodeName);
+      if (node && !node.deps.includes(depName)) node.deps.push(depName);
+    },
+    dagRemoveDep(nodeName, depName) {
+      const node = this.dagNodes.find(n => n.name === nodeName);
+      if (node) node.deps = node.deps.filter(d => d !== depName);
+    },
+    dagNodePos(idx, total) {
+      const canvas = document.getElementById('dagCanvas');
+      const W = canvas ? canvas.offsetWidth : 600;
+      const H = canvas ? canvas.offsetHeight : 400;
+      const cols = Math.ceil(Math.sqrt(total));
+      const rows = Math.ceil(total / cols);
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      return { x: Math.round((col + 0.5) * W / cols - 60), y: Math.round((row + 0.5) * H / rows - 30) };
+    },
+    get dagEdges() {
+      const edges = [];
+      this.dagNodes.forEach((node, idx) => {
+        const toPos = this.dagNodePos(idx, this.dagNodes.length);
+        const tx = toPos.x + 60, ty = toPos.y + 30;
+        node.deps.forEach(dep => {
+          const fromIdx = this.dagNodes.findIndex(n => n.name === dep);
+          if (fromIdx < 0) return;
+          const fromPos = this.dagNodePos(fromIdx, this.dagNodes.length);
+          edges.push({ key: dep+'->'+node.name, x1: fromPos.x+60, y1: fromPos.y+30, x2: tx, y2: ty });
+        });
+      });
+      return edges;
+    },
+    async submitDag() {
+      if (this.dagNodes.length < 2) { this.showToast('Add at least 2 nodes to form a DAG', true); return; }
+      const tasks = this.dagNodes.map(n => ({ name:n.name, cmd:n.cmd, priority:n.priority, affinity:n.affinity||undefined }));
+      const dependencies = {};
+      this.dagNodes.forEach(n => { if (n.deps.length) dependencies[n.name] = n.deps; });
+      const r = await this._apiFetch('/api/tasks/dag', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ tasks, dependencies }) });
+      if (r && r.ok) {
+        this.showDagBuilder = false; this.dagNodes = [];
+        await this.fetchTasks(); this.showToast('DAG submitted — ' + tasks.length + ' tasks queued');
+      } else { const e = r ? await r.json() : {}; this.showToast(e.detail||'DAG submission failed', true); }
+    },
+
+    // ── Health (Phase 2) ───────────────────────────────────────────────
+    async fetchHealth() {
+      try {
+        const r = await this._apiFetch('/api/health/subdomains');
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        this.healthData = d.health || {};
+      } catch {}
+    },
+    async forceCheckDomain(domain) {
+      const r = await this._apiFetch('/api/health/check/' + encodeURIComponent(domain), { method:'POST' });
+      if (r && r.ok) { await this.fetchHealth(); this.showToast('Health check complete for ' + domain); }
+      else this.showToast('Check failed', true);
+    },
+    sslDaysLeft(h) {
+      if (!h || !h.ssl_expiry) return null;
+      const d = Math.floor((new Date(h.ssl_expiry) - Date.now()) / 86400000);
+      return d;
+    },
+    sslColor(days) {
+      if (days === null) return '#6b7280';
+      if (days < 14) return '#f87171';
+      if (days < 30) return '#fbbf24';
+      return '#34d399';
+    },
+
+    // ── Traffic (Phase 5) ──────────────────────────────────────────────
+    async fetchTraffic() {
+      try {
+        const r = await this._apiFetch('/api/traffic');
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        this.trafficData = d.traffic || {};
+      } catch {}
+    },
+
+    // ── API Keys (Phase 1) ─────────────────────────────────────────────
+    async fetchApiKeys() {
+      try {
+        const r = await this._apiFetch('/auth/api-keys');
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        this.apiKeys = d.api_keys || [];
+      } catch {}
+    },
+    async createApiKey() {
+      if (!this.newApiKey.name) { this.showToast('Enter a key name', true); return; }
+      const r = await this._apiFetch('/auth/api-keys', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(this.newApiKey)
+      });
+      if (!r || !r.ok) { this.showToast('Failed to create key', true); return; }
+      const d = await r.json();
+      this.createdApiKey = d.key;
+      this.showNewApiKey = false;
+      this.newApiKey = { name:'', expires_in_days: 30 };
+      await this.fetchApiKeys();
+      this.showToast('API key created — copy it now, it will not be shown again');
+    },
+    async revokeApiKey(prefix) {
+      if (!confirm('Revoke key ' + prefix + '? This cannot be undone.')) return;
+      const r = await this._apiFetch('/auth/api-keys/' + encodeURIComponent(prefix), { method:'DELETE' });
+      if (r && r.ok) { await this.fetchApiKeys(); this.showToast('Key revoked'); }
+      else this.showToast('Failed to revoke key', true);
+    },
+
+    // ── Version history (Phase 4) ──────────────────────────────────────
+    async openHistory(pid, slot) {
+      this.showHistory = pid + '/' + slot;
+      const r = await this._apiFetch(`/api/projects/${pid}/subdomains/${encodeURIComponent(slot)}/history`);
+      if (r && r.ok) { const d = await r.json(); this.historyData = d.history || []; }
+    },
+    async rollback(pid, slot) {
+      if (!confirm('Roll back ' + slot + ' to the previous image?')) return;
+      const r = await this._apiFetch(`/api/projects/${pid}/subdomains/${encodeURIComponent(slot)}/rollback`, { method:'POST' });
+      if (r && r.ok) { this.showToast('Rolled back successfully'); await this.loadProjects(); }
+      else this.showToast('Rollback failed', true);
+    },
+  }
+}
+</script>
+</body>
+</html>

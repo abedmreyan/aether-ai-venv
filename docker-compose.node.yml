@@ -1,0 +1,28 @@
+version: "3.9"
+
+# =============================================================
+# Aether AI V-Env — Additional Node (non-registry machine)
+# Run this on each additional machine.
+# =============================================================
+
+services:
+  node-agent:
+    image: aether-node-agent:latest   # Build once, push to private registry, pull here
+    ports:
+      - "7800:7800"
+    environment:
+      - MACHINE_ID=${MACHINE_ID}
+      - REGISTRY_URL=${REGISTRY_URL}
+      - NODE_PUBLIC_URL=http://${MACHINE_IP}:7800
+      - AGENT_RUNTIME_IMAGE=aether-agent-runtime:latest
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /data/agents:/data/agents
+    restart: unless-stopped
+    networks:
+      - aether-net
+
+networks:
+  aether-net:
+    driver: bridge
+    name: aether-net

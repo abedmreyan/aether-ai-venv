@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aether Agent API Docs</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:#080c18;color:#94a3b8;min-height:100vh;line-height:1.6}
+.hero{background:linear-gradient(160deg,#0d1224 0%,#0a0f1e 100%);border-bottom:1px solid rgba(58,98,245,.2);padding:48px 64px 40px}
+h1{font-size:28px;font-weight:700;color:#fff;margin-bottom:8px}
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:6px;margin-left:8px;vertical-align:middle;background:rgba(58,98,245,.2);color:#7b9ef5;border:1px solid rgba(58,98,245,.3)}
+.hero p{color:#64748b;max-width:640px;font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:48px 64px}
+.grid{display:grid;grid-template-columns:240px 1fr;gap:40px;align-items:start}
+nav{position:sticky;top:32px}
+.nav-section{margin-bottom:24px}
+.nav-section h3{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#334155;margin-bottom:8px}
+.nav-section a{display:block;font-size:13px;color:#64748b;text-decoration:none;padding:4px 8px;border-radius:6px;transition:.15s}
+.nav-section a:hover{background:rgba(58,98,245,.12);color:#7b9ef5}
+section{margin-bottom:56px}
+.section-title{font-size:20px;font-weight:600;color:#e2e8f0;margin-bottom:4px;padding-top:8px}
+.section-sub{font-size:13px;color:#64748b;margin-bottom:24px}
+.endpoint{border:1px solid rgba(255,255,255,.07);border-radius:12px;margin-bottom:16px;overflow:hidden}
+.ep-header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:rgba(255,255,255,.03);cursor:pointer;user-select:none}
+.ep-header:hover{background:rgba(58,98,245,.08)}
+.method{font-size:11px;font-weight:700;font-family:'JetBrains Mono';padding:3px 8px;border-radius:5px;min-width:52px;text-align:center}
+.GET{background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.2)}
+.POST{background:rgba(58,98,245,.15);color:#7b9ef5;border:1px solid rgba(58,98,245,.25)}
+.DELETE{background:rgba(248,113,113,.12);color:#f87171;border:1px solid rgba(248,113,113,.2)}
+.ep-path{font-family:'JetBrains Mono';font-size:13px;color:#e2e8f0}
+.ep-desc{font-size:12px;color:#64748b;margin-left:auto}
+.ep-body{padding:18px;border-top:1px solid rgba(255,255,255,.05);display:none}
+.ep-body.open{display:block}
+.params-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#475569;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+th{text-align:left;padding:6px 10px;background:rgba(255,255,255,.04);color:#475569;font-weight:600;border-bottom:1px solid rgba(255,255,255,.06)}
+td{padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:top}
+td:first-child{font-family:'JetBrains Mono';color:#7b9ef5;white-space:nowrap}
+td:last-child{color:#94a3b8}
+pre{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:14px 16px;font-family:'JetBrains Mono';font-size:12px;color:#94a3b8;overflow-x:auto;white-space:pre-wrap}
+.tool-card{border:1px solid rgba(58,98,245,.15);border-radius:10px;padding:16px 18px;margin-bottom:12px;background:rgba(58,98,245,.04)}
+.tool-name{font-family:'JetBrains Mono';font-size:13px;color:#7b9ef5;font-weight:500;margin-bottom:4px}
+.tool-desc{font-size:12px;color:#64748b;margin-bottom:8px}
+.arg-chip{display:inline-block;font-size:11px;font-family:'JetBrains Mono';padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.07);color:#94a3b8;margin:2px}
+.code-block{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:20px;margin-top:16px}
+.code-block h4{font-size:12px;font-weight:600;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em}
+.tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:8px;font-weight:600}
+.write{background:rgba(251,191,36,.12);color:#fbbf24}
+.read{background:rgba(52,211,153,.12);color:#34d399}
+</style>
+</head>
+<body>
+<div class="hero">
+  <h1>Aether Agent API <span class="badge">v2.0</span></h1>
+  <p>Machine-readable API for AI agents (Claude, Cursor, scripts). All endpoints require a Bearer token. The MCP server (port 7950) wraps these as native tools for LLM agents.</p>
+</div>
+<main>
+<div class="grid">
+<nav>
+  <div class="nav-section">
+    <h3>REST API</h3>
+    <a href="#auth">Authentication</a>
+    <a href="#projects">Projects</a>
+    <a href="#domains">Domains</a>
+    <a href="#health">Health</a>
+    <a href="#traffic">Traffic</a>
+    <a href="#infra">Infrastructure</a>
+  </div>
+  <div class="nav-section">
+    <h3>MCP Server</h3>
+    <a href="#mcp-connect">Connecting</a>
+    <a href="#mcp-tools">Tools Reference</a>
+  </div>
+  <div class="nav-section">
+    <h3>Resources</h3>
+    <a href="/docs">Swagger UI ↗</a>
+    <a href="/">Dashboard ↗</a>
+  </div>
+</nav>
+<div>
+
+<section id="auth">
+  <div class="section-title">Authentication</div>
+  <div class="section-sub">All /api/* routes require <code>Authorization: Bearer &lt;token&gt;</code>. Tokens expire in 24h. API keys are long-lived JWTs for automated agents.</div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/auth/login</span>
+      <span class="ep-desc">Get access token</span>
+    </div>
+    <div class="ep-body">
+      <pre>curl -X POST http://localhost:7900/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"aether-admin-2024"}'
+
+# Response
+{"access_token":"eyJ...","token_type":"bearer","username":"admin","role":"admin"}</pre>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/auth/api-keys</span>
+      <span class="ep-desc">Generate long-lived API key for agents</span>
+    </div>
+    <div class="ep-body">
+      <pre>curl -X POST http://localhost:7900/auth/api-keys \
+  -H 'Authorization: Bearer $TOKEN' \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"my-agent","role":"admin","expires_days":365}'</pre>
+    </div>
+  </div>
+</section>
+
+<section id="projects">
+  <div class="section-title">Projects</div>
+  <div class="section-sub">Projects group subdomains under a shared base domain. Each subdomain can have production and staging slots.</div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method GET">GET</span>
+      <span class="ep-path">/api/projects</span>
+      <span class="ep-desc">List all projects</span>
+    </div>
+    <div class="ep-body">
+      <pre>curl -H 'Authorization: Bearer $TOKEN' http://localhost:7900/api/projects</pre>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/api/projects</span>
+      <span class="ep-desc">Create project</span>
+    </div>
+    <div class="ep-body">
+      <div class="params-title">Body</div>
+      <table><tr><th>Field</th><th>Type</th><th>Description</th></tr>
+      <tr><td>id</td><td>string</td><td>URL-safe slug, e.g. "shopfront"</td></tr>
+      <tr><td>name</td><td>string</td><td>Display name</td></tr>
+      <tr><td>base_domain</td><td>string</td><td>e.g. "shopfront.io"</td></tr>
+      <tr><td>description</td><td>string?</td><td>Optional</td></tr>
+      </table>
+      <pre>curl -X POST .../api/projects -H 'Authorization: Bearer $TOKEN' \
+  -d '{"id":"shopfront","name":"Shopfront","base_domain":"shopfront.io"}'</pre>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/api/projects/{pid}/subdomains</span>
+      <span class="ep-desc">Deploy subdomain <span class="tag write">WRITE</span></span>
+    </div>
+    <div class="ep-body">
+      <div class="params-title">Body</div>
+      <table><tr><th>Field</th><th>Type</th><th>Default</th></tr>
+      <tr><td>subdomain</td><td>string</td><td>Required — e.g. "api"</td></tr>
+      <tr><td>image</td><td>string</td><td>Required — Docker image</td></tr>
+      <tr><td>environment</td><td>string</td><td>"production" | "staging"</td></tr>
+      <tr><td>internal_port</td><td>int</td><td>8080</td></tr>
+      <tr><td>env_vars</td><td>object</td><td>{}</td></tr>
+      <tr><td>notes</td><td>string</td><td>Stored in version history</td></tr>
+      </table>
+      <p style="font-size:12px;color:#64748b;margin-bottom:10px">
+        Result domain: <code>api.shopfront.io</code> (prod) or <code>api-staging.shopfront.io</code> (staging)
+      </p>
+      <pre>curl -X POST .../api/projects/shopfront/subdomains \
+  -H 'Authorization: Bearer $TOKEN' \
+  -d '{"subdomain":"api","image":"myapp:v2.1","environment":"production","internal_port":3000}'</pre>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/api/projects/{pid}/subdomains/{slot}/rollback</span>
+      <span class="ep-desc">Rollback to previous image <span class="tag write">WRITE</span></span>
+    </div>
+    <div class="ep-body">
+      <p style="font-size:12px;color:#64748b;margin-bottom:10px">
+        <code>slot</code> = "subdomain:environment", e.g. <code>api:production</code>
+      </p>
+      <pre>curl -X POST .../api/projects/shopfront/subdomains/api%3Aproduction/rollback \
+  -H 'Authorization: Bearer $TOKEN'</pre>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method GET">GET</span>
+      <span class="ep-path">/api/projects/{pid}/subdomains/{slot}/history</span>
+      <span class="ep-desc">Deployment version history</span>
+    </div>
+    <div class="ep-body">
+      <pre>curl -H 'Authorization: Bearer $TOKEN' \
+  '.../api/projects/shopfront/subdomains/api%3Aproduction/history'</pre>
+    </div>
+  </div>
+</section>
+
+<section id="health">
+  <div class="section-title">Health Monitoring</div>
+  <div class="section-sub">Health is checked every 60s — HTTP status, latency (ms), and SSL cert expiry days.</div>
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method GET">GET</span>
+      <span class="ep-path">/api/health/subdomains</span>
+      <span class="ep-desc">All subdomain health snapshots</span>
+    </div>
+    <div class="ep-body">
+      <pre># Response shape per domain:
+{
+  "api.shopfront.io": {
+    "up": true, "status": 200,
+    "latency_ms": 142, "ssl_days": 82,
+    "ts": "2026-04-12T19:00:00Z",
+    "history": [...]
+  }
+}</pre>
+    </div>
+  </div>
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method POST">POST</span>
+      <span class="ep-path">/api/health/check/{domain}</span>
+      <span class="ep-desc">Immediate on-demand health check</span>
+    </div>
+    <div class="ep-body">
+      <pre>curl -X POST -H 'Authorization: Bearer $TOKEN' \
+  'http://localhost:7900/api/health/check/api.shopfront.io'</pre>
+    </div>
+  </div>
+</section>
+
+<section id="traffic">
+  <div class="section-title">Traffic</div>
+  <div class="section-sub">Request counts, error rates, and bytes transferred parsed from Caddy JSON access logs (updated every 30s).</div>
+  <div class="endpoint">
+    <div class="ep-header" onclick="this.nextElementSibling.classList.toggle('open')">
+      <span class="method GET">GET</span>
+      <span class="ep-path">/api/traffic</span>
+      <span class="ep-desc">Traffic summary per subdomain</span>
+    </div>
+    <div class="ep-body">
+      <pre># Response shape:
+{
+  "traffic": {
+    "api.shopfront.io": {
+      "total_requests": 1420,
+      "total_errors": 3,
+      "total_bytes_out": 28401920,
+      "recent": [{"ts":"...","req":12,"errors":0,"bytes_out":52000}]
+    }
+  }
+}</pre>
+    </div>
+  </div>
+</section>
+
+<section id="mcp-connect">
+  <div class="section-title">MCP Server — Connecting</div>
+  <div class="section-sub">The MCP server runs at port 7950 over SSE. Connect any MCP-compatible client.</div>
+
+  <div class="code-block">
+    <h4>Claude Desktop (claude_desktop_config.json)</h4>
+    <pre>{
+  "mcpServers": {
+    "aether": {
+      "url": "http://localhost:7950/sse"
+    }
+  }
+}</pre>
+  </div>
+
+  <div class="code-block">
+    <h4>Cursor / VS Code</h4>
+    <p style="font-size:12px;color:#64748b;margin-bottom:10px">Add to MCP settings or use the Cursor MCP extension. Point it to <code>http://localhost:7950/sse</code>.</p>
+  </div>
+
+  <div class="code-block">
+    <h4>Getting an API key for the MCP server</h4>
+    <pre># 1. Login to dashboard to get short-lived token
+TOKEN=$(curl -s -X POST http://localhost:7900/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"aether-admin-2024"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# 2. Generate a long-lived API key
+curl -X POST http://localhost:7900/auth/api-keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"mcp-agent","role":"admin","expires_days":365}'
+
+# 3. Set MCP_API_KEY in .env and restart mcp-server
+echo 'MCP_API_KEY=your-key-here' >> .env
+docker compose restart mcp-server</pre>
+  </div>
+</section>
+
+<section id="mcp-tools">
+  <div class="section-title">MCP Tools Reference</div>
+  <div class="section-sub">17 tools available. Read tools are always enabled. Write tools require <code>ALLOW_WRITES=true</code> (default: on).</div>
+
+  <div class="tool-card">
+    <div class="tool-name">get_system_status <span class="tag read">READ</span></div>
+    <div class="tool-desc">Comprehensive overview: nodes, projects, unhealthy domains, total requests, running tasks</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">list_projects <span class="tag read">READ</span></div>
+    <div class="tool-desc">All projects with subdomains, images, environments, and status</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">get_project <span class="tag read">READ</span></div>
+    <div class="tool-desc">Single project details with full version history</div>
+    <span class="arg-chip">project_id</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">get_health_status <span class="tag read">READ</span></div>
+    <div class="tool-desc">Health status (uptime, latency, SSL) for all deployed subdomains</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">check_domain_health <span class="tag read">READ</span></div>
+    <div class="tool-desc">Immediate on-demand health check for a specific domain</div>
+    <span class="arg-chip">domain</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">get_traffic_summary <span class="tag read">READ</span></div>
+    <div class="tool-desc">Request counts, error rates, and bytes per subdomain from Caddy logs</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">list_nodes <span class="tag read">READ</span></div>
+    <div class="tool-desc">Registered compute nodes with capacity scores</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">deploy_subdomain <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Deploy a Docker image as a subdomain</div>
+    <span class="arg-chip">project_id</span><span class="arg-chip">subdomain</span><span class="arg-chip">image</span><span class="arg-chip">environment</span><span class="arg-chip">internal_port</span><span class="arg-chip">notes</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">rollback_subdomain <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Roll back to the previous deployment image</div>
+    <span class="arg-chip">project_id</span><span class="arg-chip">subdomain_slot</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">smart_deploy <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">High-level deploy: deploys image then immediately runs a health check</div>
+    <span class="arg-chip">project_id</span><span class="arg-chip">subdomain</span><span class="arg-chip">image</span><span class="arg-chip">environment</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">create_project <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Create a new project group</div>
+    <span class="arg-chip">project_id</span><span class="arg-chip">name</span><span class="arg-chip">base_domain</span><span class="arg-chip">description?</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">shutdown_project <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Stop all containers in a project (preserves config)</div>
+    <span class="arg-chip">project_id</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">delete_project <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Permanently delete project and all containers</div>
+    <span class="arg-chip">project_id</span>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-name">register_domain <span class="tag write">WRITE</span></div>
+    <div class="tool-desc">Register a base domain for use in projects</div>
+    <span class="arg-chip">domain</span><span class="arg-chip">notes?</span>
+  </div>
+</section>
+
+</div>
+</div>
+</main>
+</body>
+</html>
